@@ -5,3 +5,4 @@
 - Preserve users' existing workout programs, edits, session history, and per-account data isolation.
 - Add user-facing messages in both English and Vietnamese locale files.
 - Run checks appropriate to the change; `npm run build` checks TypeScript and the production build. See the map for feature regression scripts.
+- After each website update passes its checks, commit it, push it to the tracked Git branch, and verify the commit on the remote.

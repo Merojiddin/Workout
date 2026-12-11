@@ -8,6 +8,11 @@ export const progressMessages = {
   'progress.setsLabel': 'hiệp',
   'progress.dayTrained': '{day}: đã tập',
   'progress.dayRested': '{day}: không tập',
+  'progress.history': 'Lịch sử tập luyện',
+  'progress.historyEmpty': 'Các buổi tập đã hoàn thành sẽ xuất hiện ở đây.',
+  'progress.historyNoSets': 'Buổi tập này chưa ghi hiệp nào.',
+  'progress.historySet': 'Hiệp {number}',
+  'progress.historyEarlier': 'Xem các buổi tập trước',
 
   'progress.streak': 'Chuỗi ngày hiện tại',
   'progress.streakDays': { one: 'ngày', other: 'ngày' },

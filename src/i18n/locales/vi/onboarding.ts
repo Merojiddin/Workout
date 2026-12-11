@@ -3,17 +3,24 @@ export const onboardingMessages = {
   'setup.step1': 'Bước 1/2',
   'setup.step2': 'Bước 2/2',
 
-  'setup.program.title': 'Thêm giáo án tập của bạn',
+  'setup.program.title': 'Chọn buổi tập đầu tiên',
   'setup.program.subtitle':
-    'Ứng dụng này không kèm sẵn giáo án nào, và không bao giờ hiển thị giáo án của người khác. Hãy tải lên tệp giáo án của riêng bạn để bắt đầu - nó chỉ thuộc về tài khoản của bạn.',
-  'setup.program.chooseFile': 'Chọn tệp giáo án',
+    'Bắt đầu với buổi tập ngắn dưới đây hoặc nhập giáo án bạn đang tập.',
+  'setup.starter.name': 'Bài tập cơ bản không tạ',
+  'setup.starter.session': 'Buổi tập không tạ',
+  'setup.starter.description': 'Bạn có thể lặp lại buổi tập này tại nhà hoặc phòng gym. Chuẩn bị ghế tập hoặc mặt bàn chắc chắn để chống tay khi chống đẩy.',
+  'setup.starter.target': '2 hiệp × 5–8 lần',
+  'setup.starter.choose': 'Dùng buổi tập mẫu này',
+  'setup.program.import': 'Nhập giáo án của tôi',
+  'setup.program.chooseFile': 'Chọn tệp JSON',
   'setup.program.loaded': 'Đã tải {name}',
   'setup.program.readFailed': 'Không đọc được "{name}". Hãy thử chọn lại tệp.',
-  'setup.program.pasteInstead': 'Hoặc dán JSON vào đây',
+  'setup.program.pasteInstead': 'Hoặc dán giáo án dạng JSON',
+  'setup.program.convert': 'Tạo hoặc điều chỉnh giáo án bằng AI',
+  'setup.program.selectPrompt': 'Chọn và sao chép lời nhắc này',
   'setup.program.pasteHint':
-    'Giáo án của bạn đang ở dạng văn bản thuần? Hãy sao chép lời nhắc này vào ChatGPT (hoặc bất kỳ AI chat nào) kèm giáo án của bạn, rồi tải lên hoặc dán đoạn JSON nhận được.',
+    'Chọn lịch tập rồi sao chép lời nhắc vào ứng dụng AI. Bạn có thể gửi kèm giáo án hiện tại. Dán JSON mà AI trả về vào ô phía trên.',
   'setup.program.copyPrompt': 'Sao chép lời nhắc AI',
-  'setup.program.copyManual': 'Nhấn Ctrl/Cmd+C',
   'setup.program.looksGood': '{name} hợp lệ - {days} ngày.',
   'setup.program.unusable': 'Giáo án này chưa dùng được.',
   'setup.program.offline':
@@ -32,4 +39,6 @@ export const onboardingMessages = {
   'setup.profile.fieldWithUnit': '{label} ({unit})',
   'setup.profile.saveAndContinue': 'Lưu và tiếp tục',
   'setup.profile.skip': 'Bỏ qua bây giờ',
+  'setup.profile.goalRange': 'Cân nặng mục tiêu tối đa phải bằng hoặc lớn hơn mức tối thiểu.',
+  'setup.profile.saveFailed': 'Không lưu được hồ sơ trên thiết bị này. Hãy kiểm tra bộ nhớ trình duyệt rồi thử lại.',
 } as const

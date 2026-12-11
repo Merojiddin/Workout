@@ -1,5 +1,6 @@
 import { Dumbbell } from 'lucide-react'
-import { navigationItems } from '../data/navigation'
+import { currentNavItem, desktopNavigationItems } from '../data/navigation'
+import { PageLink } from './PageLink'
 import { useProfileIdentity } from '../hooks/useProfileIdentity'
 import { useT } from '../i18n'
 import { ProfileAvatar } from './ProfileAvatar'
@@ -24,31 +25,31 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
         <span>{t('brand.name')}</span>
       </div>
 
-      <nav className="nav-list">
-        {navigationItems.map((item) => {
+      <nav aria-label={t('nav.main')} className="nav-list">
+        {desktopNavigationItems.map((item) => {
           const Icon = item.icon
 
           return (
-            <button
-              aria-current={activePage === item.id ? 'page' : undefined}
+            <PageLink
+              aria-current={currentNavItem(activePage, item.id, desktopNavigationItems)}
               className="nav-button"
               key={item.id}
-              onClick={() => onNavigate(item.id)}
-              type="button"
+              onNavigate={onNavigate}
+              page={item.id}
             >
               <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
               <span>{t(item.labelKey)}</span>
-            </button>
+            </PageLink>
           )
         })}
 
         {/* Same account entry as the mobile bar, so both navs agree. */}
-        <button
+        <PageLink
           aria-current={activePage === 'profile' ? 'page' : undefined}
           aria-label={t('nav.openProfile', { name: name || profileLabel })}
           className="nav-button nav-button--profile"
-          onClick={() => onNavigate('profile')}
-          type="button"
+          onNavigate={onNavigate}
+          page="profile"
         >
           <ProfileAvatar
             avatarDataUrl={avatarDataUrl}
@@ -56,7 +57,7 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
             size={26}
           />
           <span>{name || profileLabel}</span>
-        </button>
+        </PageLink>
       </nav>
     </aside>
   )

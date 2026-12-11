@@ -8,6 +8,11 @@ export const progressMessages = {
   'progress.setsLabel': 'sets',
   'progress.dayTrained': '{day}: trained',
   'progress.dayRested': '{day}: no workout',
+  'progress.history': 'Workout history',
+  'progress.historyEmpty': 'Your finished workouts will appear here.',
+  'progress.historyNoSets': 'No sets were recorded in this workout.',
+  'progress.historySet': 'Set {number}',
+  'progress.historyEarlier': 'Show earlier workouts',
 
   'progress.streak': 'Current streak',
   'progress.streakDays': { one: 'day', other: 'days' },

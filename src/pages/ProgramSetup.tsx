@@ -1,233 +1,235 @@
-import { AlertTriangle, CheckCircle2, Copy, Dumbbell, Upload } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, Clock3, Dumbbell, Upload } from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { CopyProgramPrompt } from '../components/CopyProgramPrompt'
 import { LanguageToggle } from '../components/LanguageToggle'
+import { SignOutButton } from '../components/SignOutButton'
+import { useAuth } from '../context/AuthContext'
+import { createStarterWorkout, starterMovements } from '../data/starterWorkout'
+import type { TrainingLocation } from '../data/workoutPlan'
 import { useT } from '../i18n'
+import { translateExerciseText } from '../i18n/exercises'
 import {
-  buildProgramAuthoringPrompt,
+  deleteUserWorkoutProgram,
   parseWorkoutProgramInput,
   saveUserWorkoutProgram,
   type ParsedWorkoutProgramResult,
+  type UserWorkoutProgram,
 } from '../utils/userWorkoutPrograms'
-import { getUserProfileSettings, getWorkoutDisplaySettings } from '../utils/settingsUtils'
+import { getWorkoutDisplaySettings } from '../utils/settingsUtils'
+import { resolveStorageKey, USER_WORKOUT_PROGRAMS_KEY } from '../utils/storageUtils'
 import { selectWorkoutProgram } from '../utils/workoutProgramLibrary'
-import type { TrainingLocation } from '../data/workoutPlan'
+import './ProgramSetup.css'
 
 interface ProgramSetupProps {
   onInstalled: () => void
 }
 
-/**
- * First-run screen for an account with no program.
- *
- * No program ships with the app and nothing is inherited from another account,
- * so this is the only way in: upload a program file (or paste the JSON), and it
- * is saved to this user's own program list and installed in one step.
- */
+/** First-run selection. Neither opening this page nor previewing a file installs a plan. */
 export function ProgramSetup({ onInstalled }: ProgramSetupProps) {
   const { user } = useAuth()
   const t = useT()
   const [text, setText] = useState('')
-  const [fileName, setFileName] = useState<string | null>(null)
+  const [fileName, setFileName] = useState('')
   const [result, setResult] = useState<ParsedWorkoutProgramResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState<'file' | 'starter' | 'import' | null>(null)
   const [destination, setDestination] = useState<TrainingLocation | 'both'>(
     () => getWorkoutDisplaySettings().trainingLocation as TrainingLocation,
   )
-  const [copyLabel, setCopyLabel] = useState<'idle' | 'copied' | 'manual'>('idle')
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    // Cleared straight away so re-picking the same file after a fix re-fires.
     event.target.value = ''
-    if (!file) {
-      return
-    }
-
-    setError(null)
-    setFileName(file.name)
+    if (!file) return
+    setBusy('file')
+    setError('')
+    setFileName('')
+    setResult(null)
+    setText('')
     try {
       const contents = await file.text()
       setText(contents)
+      setFileName(file.name)
       setResult(parseWorkoutProgramInput(contents))
     } catch {
-      setText('')
-      setResult(null)
       setError(t('setup.program.readFailed', { name: file.name }))
+    } finally {
+      setBusy(null)
     }
   }
 
-  async function handleInstall() {
-    const parsed = result?.success ? result : parseWorkoutProgramInput(text)
-    setResult(parsed)
-    if (!parsed.success || !parsed.program) {
-      return
-    }
-
-    setError(null)
-    setBusy(true)
-    try {
-      const saved = saveUserWorkoutProgram({
+  async function install(choice: 'starter' | 'import') {
+    setError('')
+    let program: UserWorkoutProgram
+    const preferredLocation = getWorkoutDisplaySettings().trainingLocation as TrainingLocation
+    let location = preferredLocation
+    if (choice === 'starter') {
+      program = { ...createStarterWorkout(), source: 'pasted', savedAt: new Date().toISOString() }
+    } else {
+      const parsed = result?.success ? result : parseWorkoutProgramInput(text)
+      setResult(parsed)
+      if (!parsed.success || !parsed.program) return
+      program = {
         ...parsed.program,
         trainingLocations: destination === 'both' ? ['home', 'gym'] : [destination],
-      })
+      }
+      location = destination === 'both' ? preferredLocation : destination
+    }
+
+    setBusy(choice)
+    const catalogKey = resolveStorageKey(USER_WORKOUT_PROGRAMS_KEY)
+    const saved = saveUserWorkoutProgram(program)
+    try {
       if (!saved.success) {
         setError(saved.message)
         return
       }
-
-      const location = destination === 'both'
-        ? getWorkoutDisplaySettings().trainingLocation as TrainingLocation
-        : destination
       const installed = await selectWorkoutProgram(saved.program, location, user)
       if (!installed.success) {
+        // The catalog insertion preceded the selection transaction. Revert just
+        // that new entry so another attempt cannot accumulate duplicate plans.
+        if (resolveStorageKey(USER_WORKOUT_PROGRAMS_KEY) === catalogKey) {
+          deleteUserWorkoutProgram(saved.program.id, saved.program.version)
+        }
         setError(installed.message)
         return
       }
-
+      window.scrollTo(0, 0)
       onInstalled()
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
-  }
-
-  async function handleCopyPrompt() {
-    try {
-      await navigator.clipboard.writeText(
-        buildProgramAuthoringPrompt(getUserProfileSettings()),
-      )
-      setCopyLabel('copied')
-    } catch {
-      setCopyLabel('manual')
-      setText(buildProgramAuthoringPrompt(getUserProfileSettings()))
-    }
-    window.setTimeout(() => setCopyLabel('idle'), 2500)
   }
 
   const program = result?.success ? result.program : null
 
   return (
-    <div className="program-setup">
-      <div className="program-setup__brand" aria-hidden="true">
-        <Dumbbell size={26} strokeWidth={2.4} />
+    <main className="program-setup first-plan">
+      <header className="first-plan__top">
+        <span className="first-plan__brand"><Dumbbell aria-hidden="true" size={22} />{t('brand.name')}</span>
+        <LanguageToggle variant="segmented" />
+      </header>
+      <div className="first-plan__intro">
+        <div className="setup-account-row">
+          <p className="profile-setup__step">{t('setup.step1')}</p>
+          <SignOutButton />
+        </div>
+        <h1>{t('setup.program.title')}</h1>
+        <p className="program-setup__subtitle">{t('setup.program.subtitle')}</p>
       </div>
-      {/* Nothing else is reachable from here, so the first-run screens carry
-          their own language picker rather than waiting for Settings. */}
-      <LanguageToggle variant="segmented" className="program-setup__language" />
-      <p className="profile-setup__step">{t('setup.step1')}</p>
-      <h1>{t('setup.program.title')}</h1>
-      <p className="program-setup__subtitle">{t('setup.program.subtitle')}</p>
 
-      <label className="paste-program__destination">
-        <span>{t('paste.destination')}</span>
-        <select
-          disabled={busy}
-          value={destination}
-          onChange={(event) => setDestination(event.target.value as TrainingLocation | 'both')}
-        >
-          <option value="home">{t('paste.location.home')}</option>
-          <option value="gym">{t('paste.location.gym')}</option>
-          <option value="both">{t('paste.location.both')}</option>
-        </select>
-        <small>{t('paste.destinationHint')}</small>
-      </label>
-
-      <input
-        accept="application/json,.json"
-        className="paste-program__file-input"
-        onChange={handleFileChange}
-        ref={fileInputRef}
-        type="file"
-      />
-      <button
-        className="workout-primary-button program-setup__upload"
-        disabled={busy}
-        onClick={() => fileInputRef.current?.click()}
-        type="button"
-      >
-        <Upload size={18} strokeWidth={2.4} aria-hidden="true" />
-        {t('setup.program.chooseFile')}
-      </button>
-      {fileName ? (
-        <p className="program-setup__file-name">
-          {t('setup.program.loaded', { name: fileName })}
-        </p>
-      ) : null}
-
-      <details className="program-setup__paste">
-        <summary>{t('setup.program.pasteInstead')}</summary>
-        <p className="program-setup__hint">{t('setup.program.pasteHint')}</p>
+      <section className="first-plan__starter" aria-labelledby="starter-title">
+        <div className="first-plan__card-heading">
+          <h2 id="starter-title">{t('setup.starter.name')}</h2>
+          <span><Clock3 size={15} aria-hidden="true" />{t('guided.minutes', { count: 10 })}</span>
+        </div>
+        <p>{t('setup.starter.description')}</p>
+        <ul className="first-plan__moves">
+          {starterMovements.map((exercise) => (
+            <li key={exercise.id}>
+              <span>{translateExerciseText(exercise.name, exercise.name)}</span>
+              <small>{t('setup.starter.target')}</small>
+            </li>
+          ))}
+        </ul>
         <button
-          className="workout-secondary-button"
-          onClick={handleCopyPrompt}
+          className="workout-primary-button program-setup__install"
+          disabled={busy !== null}
+          onClick={() => void install('starter')}
           type="button"
         >
-          <Copy size={17} strokeWidth={2.4} aria-hidden="true" />
-          {copyLabel === 'copied'
-            ? t('action.copied')
-            : copyLabel === 'manual'
-              ? t('setup.program.copyManual')
-              : t('setup.program.copyPrompt')}
+          {busy === 'starter' ? t('setup.program.installing') : t('setup.starter.choose')}
+          <ArrowRight size={18} aria-hidden="true" />
         </button>
-        <textarea
-          className="paste-program__textarea"
-          onChange={(event) => {
-            setText(event.target.value)
-            setResult(null)
-            setFileName(null)
-          }}
-          placeholder={'{\n  "name": "My Program",\n  "days": [ ... ]\n}'}
-          rows={8}
-          spellCheck={false}
-          value={text}
-        />
+      </section>
+
+      <details className="first-plan__import">
+        <summary><Upload size={20} aria-hidden="true" />{t('setup.program.import')}<ChevronDown size={17} aria-hidden="true" /></summary>
+        <div className="first-plan__import-body">
+          <label className="paste-program__destination">
+            <span>{t('paste.destination')}</span>
+            <select
+              disabled={busy !== null}
+              value={destination}
+              onChange={(event) => setDestination(event.target.value as TrainingLocation | 'both')}
+            >
+              <option value="home">{t('paste.location.home')}</option>
+              <option value="gym">{t('paste.location.gym')}</option>
+              <option value="both">{t('paste.location.both')}</option>
+            </select>
+          </label>
+          <input
+            accept="application/json,.json"
+            aria-label={t('setup.program.chooseFile')}
+            className="paste-program__file-input"
+            disabled={busy !== null}
+            onChange={handleFileChange}
+            ref={fileInputRef}
+            type="file"
+          />
+          <button
+            className="workout-secondary-button program-setup__upload"
+            disabled={busy !== null}
+            onClick={() => fileInputRef.current?.click()}
+            type="button"
+          >
+            <Upload size={17} aria-hidden="true" />
+            {t('setup.program.chooseFile')}
+          </button>
+          {fileName && <p className="program-setup__file-name">{t('setup.program.loaded', { name: fileName })}</p>}
+          <label className="settings-field">
+            {t('setup.program.pasteInstead')}
+            <textarea
+              autoCapitalize="none"
+              className="paste-program__textarea"
+              disabled={busy !== null}
+              onChange={(event) => {
+                setText(event.target.value)
+                setResult(null)
+                setFileName('')
+                setError('')
+              }}
+              rows={4}
+              spellCheck={false}
+              value={text}
+            />
+          </label>
+          <details className="program-setup__paste">
+            <summary>{t('setup.program.convert')}</summary>
+            <p className="program-setup__hint">{t('setup.program.pasteHint')}</p>
+            <CopyProgramPrompt destination={destination} />
+          </details>
+          {program && (
+            <div className="paste-program__result paste-program__result--ok" role="status">
+              <p className="paste-program__result-title">
+                <CheckCircle2 size={17} aria-hidden="true" />
+                {t('setup.program.looksGood', { name: program.name, days: program.days.length })}
+                {program.cycleWeeks === 2 && <> · {t('plan.alternating')}</>}
+              </p>
+            </div>
+          )}
+          {result && !result.success && (
+            <div className="paste-program__result paste-program__result--error" role="alert">
+              <p className="paste-program__result-title">
+                <AlertTriangle size={17} aria-hidden="true" />{t('setup.program.unusable')}
+              </p>
+              <ul className="paste-program__issues">
+                {result.errors.map((message) => <li key={message}>{message}</li>)}
+              </ul>
+            </div>
+          )}
+          <button
+            className="workout-primary-button program-setup__install"
+            disabled={busy !== null || text.trim() === ''}
+            onClick={() => void install('import')}
+            type="button"
+          >
+            {busy === 'import' ? t('setup.program.installing') : t('setup.program.install')}
+          </button>
+        </div>
       </details>
-
-      {program ? (
-        <div className="paste-program__result paste-program__result--ok" role="status">
-          <p className="paste-program__result-title">
-            <CheckCircle2 size={17} strokeWidth={2.4} aria-hidden="true" />
-            {t('setup.program.looksGood', {
-              name: program.name,
-              days: program.days.length,
-            })}
-          </p>
-        </div>
-      ) : null}
-
-      {result && !result.success ? (
-        <div className="paste-program__result paste-program__result--error" role="alert">
-          <p className="paste-program__result-title">
-            <AlertTriangle size={17} strokeWidth={2.4} aria-hidden="true" />
-            {t('setup.program.unusable')}
-          </p>
-          <ul className="paste-program__issues">
-            {result.errors.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {error ? (
-        <div className="paste-program__result paste-program__result--error" role="alert">
-          <p className="paste-program__result-title">
-            <AlertTriangle size={17} strokeWidth={2.4} aria-hidden="true" />
-            {error}
-          </p>
-        </div>
-      ) : null}
-
-      <button
-        className="workout-primary-button program-setup__install"
-        disabled={busy || text.trim() === ''}
-        onClick={handleInstall}
-        type="button"
-      >
-        {busy ? t('setup.program.installing') : t('setup.program.install')}
-      </button>
-    </div>
+      {error && <p className="paste-program__result paste-program__result--error" role="alert">{error}</p>}
+    </main>
   )
 }

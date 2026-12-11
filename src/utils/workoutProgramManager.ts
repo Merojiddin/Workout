@@ -13,7 +13,7 @@ import {
   saveCustomWorkoutPlanSafely,
   saveUserProfileSettingsSafely,
 } from './settingsUtils'
-import { getProgramTrainingLocations, prepareWorkoutProgramSelection } from './workoutProgramLibrary'
+import { getProgramTrainingLocations, getWorkoutProgramLibrary, prepareWorkoutProgramSelection } from './workoutProgramLibrary'
 import {
   ACTIVE_WORKOUT_SESSION_KEY,
   CUSTOM_WORKOUT_PLAN_KEY,
@@ -49,6 +49,7 @@ export interface WorkoutPlanBackup {
   previousProgram: {
     id: string | null
     version: string | null
+    installedAt?: string
   }
   plan: WorkoutDay[]
 }
@@ -441,6 +442,9 @@ export function restoreWorkoutPlanBackup(
       ? setInstalledWorkoutProgram({
           id: previousProgram.id,
           version: previousProgram.version,
+          installedAt: previousProgram.installedAt ?? getWorkoutProgramLibrary().plans.find(
+            (entry) => entry.id === previousProgram.id && entry.version === previousProgram.version,
+          )?.installedAt,
         })
       : clearInstalledWorkoutProgram()
 
@@ -784,6 +788,7 @@ function createWorkoutPlanBackupInternal(
     previousProgram: {
       id: installed?.id ?? null,
       version: installed?.version ?? null,
+      ...(installed ? { installedAt: installed.installedAt } : {}),
     },
     plan: normalizePlan(plan),
   }
@@ -962,6 +967,7 @@ function isWorkoutPlanBackup(value: unknown): value is WorkoutPlanBackup {
 
   const { id, version } = value.previousProgram
   const previousProgramValid =
+    (value.previousProgram.installedAt === undefined || isIsoTimestamp(value.previousProgram.installedAt)) &&
     (id === null || isNonEmptyString(id)) &&
     (version === null || isNonEmptyString(version)) &&
     ((id === null && version === null) ||

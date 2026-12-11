@@ -22,10 +22,11 @@ export default defineConfig({
         'pwa-icon-192.png',
         'pwa-icon-512.png',
         'pwa-maskable-512.png',
+        'programs/two-week-gym.json',
       ],
       manifest: {
-        name: 'Fitness Tracker',
-        short_name: 'Fitness Tracker',
+        name: 'Workout OS',
+        short_name: 'Workout OS',
         description:
           'Personal workout, body progress, nutrition, and smart coach tracker.',
         theme_color: '#0f172a',

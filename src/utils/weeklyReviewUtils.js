@@ -4,9 +4,9 @@ import { exerciseIdentitiesMatch } from '../data/exerciseIdentity'
 import {
   getRestDays,
   getTrainingDays,
-  getWeeklyWorkoutTarget,
   isRestDay,
 } from './activeWorkoutProgram'
+import { getScheduledWeekDays, getScheduleDayLabel } from './workoutSchedule'
 import { nutritionTargets } from './nutritionUtils'
 
 const targetMuscles = [
@@ -47,13 +47,17 @@ export function getCheckInsForWeek(checkIns, weekStart, weekEnd) {
   return filterByWeek(checkIns, weekStart, weekEnd, getDatedItemDate)
 }
 
-export function getWorkoutCompletionSummary(weekSessions, programOrPlan) {
+export function getWorkoutCompletionSummary(weekSessions, programOrPlan, weekStart = new Date()) {
   const completedSessions = safeArray(weekSessions).filter(isWorkoutCompleted)
   const standaloneSessions = completedSessions.filter(isStandaloneWorkoutSession)
   const scheduledSessions = completedSessions.filter(
-    (session) => !isStandaloneWorkoutSession(session),
+    (session) => !isStandaloneWorkoutSession(session) &&
+      (!programOrPlan?.programId || !session.programId || (
+        session.programId === programOrPlan.programId &&
+        (!session.programVersion || session.programVersion === programOrPlan.programVersion)
+      )),
   )
-  const targetDays = getTargetWorkoutDays(programOrPlan)
+  const targetDays = getTargetWorkoutDays(getWeekDays(programOrPlan, weekStart))
   const completedDayIds = new Set(
     scheduledSessions.flatMap((session) => {
       const dayId = toNumber(session?.workoutDayId)
@@ -73,7 +77,7 @@ export function getWorkoutCompletionSummary(weekSessions, programOrPlan) {
 
   const missedWorkoutDays = targetDays
     .filter((day) => !completedDayIds.has(day.day))
-    .map((day) => t('review.missedDay', { day: day.day, name: day.name }))
+    .map((day) => `${getScheduleDayLabel(day.day, programOrPlan?.cycleWeeks)} ${day.name}`)
   const missedWorkoutDayDetails = targetDays
     .filter((day) => !completedDayIds.has(day.day))
     .map((day) => ({
@@ -111,7 +115,7 @@ export function getWorkoutCompletionSummary(weekSessions, programOrPlan) {
     completedWorkouts: completedSessions.length,
     scheduledCompletedWorkouts: completedDayIds.size,
     standaloneWorkoutsCompleted: standaloneSessions.length,
-    targetWorkouts: getProgramWeeklyTarget(programOrPlan, targetDays),
+    targetWorkouts: targetDays.length,
     missedWorkoutDays,
     missedWorkoutDayDetails,
     totalSets,
@@ -124,7 +128,7 @@ export function getWorkoutCompletionSummary(weekSessions, programOrPlan) {
 export function getMuscleVolumeSummary(weekSessions, programOrPlan, options = {}) {
   const workoutPlan = getProgramDays(programOrPlan)
   const exerciseMuscleMap = buildExerciseMuscleMap(workoutPlan, options.library)
-  const programTargets = buildProgramMuscleTargets(programOrPlan)
+  const programTargets = buildProgramMuscleTargets(getWeekDays(programOrPlan, options.weekStart))
   const volume = Object.fromEntries(
     targetMuscles.map((muscle) => [
       muscle,
@@ -655,13 +659,10 @@ function getTargetWorkoutDays(programOrPlan) {
   )
 }
 
-function getProgramWeeklyTarget(programOrPlan, targetDays) {
-  if (Array.isArray(programOrPlan)) {
-    return safeArray(targetDays).length
-  }
-
-  const target = toNumber(getWeeklyWorkoutTarget(programOrPlan))
-  return target >= 0 ? target : safeArray(targetDays).length
+function getWeekDays(programOrPlan, date) {
+  return Array.isArray(programOrPlan) || !programOrPlan?.days
+    ? safeArray(programOrPlan)
+    : getScheduledWeekDays(programOrPlan, date)
 }
 
 function getProgramDays(programOrPlan) {
@@ -1163,12 +1164,7 @@ function getCheckInTime(checkIn) {
 }
 
 function getSessionDate(session) {
-  const finishedAt = toValidDate(session?.finishedAt)
-  if (finishedAt) {
-    return finishedAt
-  }
-
-  return getDatedItemDate(session)
+  return getDatedItemDate(session) ?? toValidDate(session?.finishedAt) ?? toValidDate(session?.startedAt)
 }
 
 function getDatedItemDate(item) {

@@ -18,7 +18,11 @@ export const serviceMessages = {
   'valid.goalsArray': 'Mục tiêu phải là một mảng chuỗi ký tự.',
   'valid.goalsStrings': 'Mục tiêu chỉ được chứa các chuỗi không rỗng.',
   'valid.noLocationVariants':
-    'Không bài tập nào có biến thể tại nhà/phòng gym, nên lựa chọn Tại nhà/Phòng gym sẽ không xuất hiện khi bạn bắt đầu buổi tập.',
+    'Giáo án dùng cùng bài tập ở nhà và phòng gym. Hãy kiểm tra xem cả hai nơi có đủ dụng cụ trong danh sách hay không.',
+  'valid.cycleWeeks': 'Giá trị cycleWeeks phải là 1 hoặc 2.',
+  'valid.twoWeekDays': 'Giáo án hai tuần cần có đủ các ngày từ 1 đến 14, mỗi ngày đúng một lần, kể cả ngày nghỉ.',
+  'valid.fourteenDays': 'Tệp có 14 ngày. Để luân phiên hai tuần, đặt "cycleWeeks" bằng 2 ở cấp ngoài cùng của JSON. Lịch một tuần sẽ dùng ngày 1–7.',
+  'valid.twoWeekWeeklyDays': 'Với giáo án hai tuần, hãy đặt normalWeeklyDays bằng 7 hoặc bỏ trường này.',
   'valid.emptyBenchmarks': 'Danh sách bài đối chiếu trống.',
   'valid.benchmarksArray': 'ID bài đối chiếu phải là một mảng chuỗi ký tự.',
   'valid.benchmarksStrings': 'ID bài đối chiếu chỉ được chứa các chuỗi không rỗng.',
@@ -251,6 +255,10 @@ export const serviceMessages = {
   'demo.checkIn.3': 'Thân trên tăng, vòng eo giảm. Cơ bụng bắt đầu hiện vào buổi sáng.',
 
   // ----------------------------------------------------------------------- sync
+  'sync.planMirrorCleared': 'Dữ liệu tập luyện trên thiết bị này đã được xoá.',
+  'sync.loadAccountPlans': 'Tải giáo án từ tài khoản',
+  'sync.checkingPlan': 'Đang tìm giáo án đã lưu trong tài khoản của bạn…',
+  'sync.checkPlanFailed': 'Không tải được giáo án đã lưu. Hãy kiểm tra kết nối rồi thử lại.',
   'sync.missingLocalId': 'Thiếu id trên máy để xoá.',
   'sync.missingPayload': 'Thiếu dữ liệu đồng bộ.',
   'sync.offlinePending':
@@ -261,6 +269,7 @@ export const serviceMessages = {
   'sync.signInUpload': 'Hãy đăng nhập bằng tài khoản đám mây để tải dữ liệu lên.',
   'sync.savedLocally': 'Đã lưu trên máy. Đồng bộ đám mây thất bại.',
   'sync.someFailed': 'Một số thay đổi không đồng bộ được.',
+  'sync.changesSynced': 'Đã đồng bộ {count} thay đổi đã lưu khi ngoại tuyến.',
   'sync.unknownError': 'lỗi không xác định',
   'sync.entity.bodyCheckIn': 'lần đo cơ thể',
   'sync.entity.bodyCheckIns': 'các lần đo cơ thể',

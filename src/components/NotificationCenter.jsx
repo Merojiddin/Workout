@@ -49,8 +49,22 @@ export function NotificationCenter() {
   })
 
   return (
-    <div className="notification-center">
+    <div
+      className="notification-center"
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          setIsOpen(false)
+        }
+      }}
+      onKeyDown={(event) => {
+        if (isOpen && event.key === 'Escape') {
+          setIsOpen(false)
+          buttonRef.current?.focus()
+        }
+      }}
+    >
       <button
+        aria-controls={isOpen ? 'notification-panel' : undefined}
         aria-expanded={isOpen}
         aria-label={translate('notify.open')}
         className="notification-bell"
@@ -69,6 +83,7 @@ export function NotificationCenter() {
         <section
           aria-label={translate('notify.listAria')}
           className="notification-panel"
+          id="notification-panel"
           ref={panelRef}
         >
           <div className="notification-panel__header">

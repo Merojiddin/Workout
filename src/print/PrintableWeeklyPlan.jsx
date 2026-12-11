@@ -1,4 +1,5 @@
 import { formatDate as formatLocaleDate, t } from '../i18n'
+import { getCycleWeekLabel, getScheduleDayLabel } from '../utils/workoutSchedule'
 export function PrintableWeeklyPlan({ data }) {
   const plan = Array.isArray(data?.plan) ? data.plan : []
   const settings = data?.profile ?? {}
@@ -11,7 +12,8 @@ export function PrintableWeeklyPlan({ data }) {
 
   return (
     <article className="print-page">
-      <h1>{t('print.plan.title')}</h1>
+      <h1>{t('print.plan.title')}{program.cycleWeeks === 2 && plan.length > 0
+        ? ` · ${getCycleWeekLabel(plan[0].day <= 7 ? 1 : 2)}` : ''}</h1>
       <div className="print-meta-grid">
         <div className="print-meta">
           <span className="print-label">{t('print.program')}</span>
@@ -123,13 +125,17 @@ export function PrintableWeeklyPlan({ data }) {
             </tr>
           </thead>
           <tbody>
-            {plan.flatMap((day) =>
-              safeArray(day?.exercises).map((exercise, index) => (
+            {plan.flatMap((day) => {
+              const label = getScheduleDayLabel(day.day, program.cycleWeeks)
+              if (!day.exercises?.length) return (
+                <tr key={day.day}><td>{label}</td><td colSpan={8}>{day.name}</td></tr>
+              )
+              return day.exercises.map((exercise, index) => (
                 <tr key={`${day?.day}-${exercise?.id ?? index}`}>
                   {index === 0 ? (
                     <>
                       <td rowSpan={Math.max(safeArray(day?.exercises).length, 1)}>
-                        Day {day?.day ?? '-'}
+                        {label}
                       </td>
                       <td rowSpan={Math.max(safeArray(day?.exercises).length, 1)}>
                         <strong>{day?.name ?? '-'}</strong>
@@ -170,8 +176,8 @@ export function PrintableWeeklyPlan({ data }) {
                   <td>{exercise?.equipment ?? '-'}</td>
                   <td>{exercise?.notes ?? day?.notes ?? ''}</td>
                 </tr>
-              )),
-            )}
+              ))
+            })}
           </tbody>
         </table>
       ) : (

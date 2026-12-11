@@ -1,29 +1,33 @@
 import { Dumbbell, LogIn } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { authErrorMessage } from '../utils/authErrors'
+import { offerToSavePassword } from '../utils/browserPassword'
 import { LanguageToggle } from '../components/LanguageToggle'
+import { PasswordField } from '../components/PasswordField'
 import { useT } from '../i18n'
 
 export function Login({ onSwitch }) {
   const { signIn } = useAuth()
   const t = useT()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [status, setStatus] = useState('idle') // idle | loading | error
   const [message, setMessage] = useState('')
 
   async function handleSubmit(event) {
     event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const email = fields.get('email').trim()
+    const password = fields.get('password')
     setStatus('loading')
     setMessage('')
 
-    const { error } = await signIn(email.trim(), password)
+    const { data, error } = await signIn(email, password)
     if (error) {
       setStatus('error')
-      setMessage(error.message || t('auth.login.failed'))
+      setMessage(authErrorMessage(error, t('auth.login.failed')))
       return
     }
-    // On success the auth listener swaps to the app automatically.
+    if (data?.session) void offerToSavePassword(data.user?.email, password)
     setStatus('idle')
   }
 
@@ -42,27 +46,25 @@ export function Login({ onSwitch }) {
         <h1>{t('auth.login.title')}</h1>
         <p className="auth-subtitle">{t('auth.login.subtitle')}</p>
 
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form autoComplete="on" className="auth-form" method="post" name="sign-in" onSubmit={handleSubmit}>
           <label className="auth-field">
             {t('auth.email')}
             <input
-              autoComplete="email"
-              onChange={(event) => setEmail(event.target.value)}
+              autoCapitalize="none"
+              autoComplete="username"
+              id="login-email"
+              name="email"
               required
+              spellCheck={false}
               type="email"
-              value={email}
             />
           </label>
-          <label className="auth-field">
-            {t('auth.password')}
-            <input
-              autoComplete="current-password"
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              type="password"
-              value={password}
-            />
-          </label>
+          <PasswordField
+            autoComplete="current-password"
+            id="current-password"
+            label={t('auth.password')}
+            name="password"
+          />
 
           {status === 'error' ? (
             <p className="auth-error" role="alert">

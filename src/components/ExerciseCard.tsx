@@ -37,9 +37,10 @@ export function ExerciseCard({ exercise, onView }: ExerciseCardProps) {
   // back to `onView`: the modal, the filters and the media lookups all key off
   // the English record.
   const copy = getExerciseCopy(exercise, language)
-  const [imageFailed, setImageFailed] = useState(false)
+  const [failedImage, setFailedImage] = useState('')
   const hasVideo = getExerciseVideo(exercise) !== ''
-  const thumbnail = imageFailed ? DEFAULT_EXERCISE_IMAGE : getExerciseImage(exercise)
+  const sourceImage = getExerciseImage(exercise)
+  const thumbnail = failedImage === sourceImage ? DEFAULT_EXERCISE_IMAGE : sourceImage
 
   return (
     <article className="exercise-card">
@@ -47,7 +48,7 @@ export function ExerciseCard({ exercise, onView }: ExerciseCardProps) {
         <img
           alt={getExerciseImageAlt(copy)}
           loading="lazy"
-          onError={() => setImageFailed(true)}
+          onError={() => setFailedImage(sourceImage)}
           src={thumbnail}
         />
         {hasVideo ? (
@@ -100,6 +101,7 @@ export function ExerciseCard({ exercise, onView }: ExerciseCardProps) {
       </p>
 
       <button
+        aria-label={t('library.card.viewNamedDetails', { name: copy.name })}
         className="exercise-card__button"
         onClick={() => onView(exercise)}
         type="button"

@@ -12,11 +12,12 @@ export const libraryMessages = {
 
   'library.filtersAria': 'Search and filter exercises',
   'library.searchAria': 'Search exercises',
-  'library.searchPlaceholder': 'Search exercises or muscles...',
+  'library.searchPlaceholder': 'Search by exercise, muscle or equipment',
   'library.filter.category': 'Category',
   'library.filter.allCategories': 'All categories',
   'library.filter.equipment': 'Equipment',
   'library.filter.allEquipment': 'All equipment',
+  'library.filter.noEquipment': 'No equipment',
   'library.filter.difficulty': 'Difficulty',
   'library.filter.allLevels': 'All levels',
   'library.filter.media': 'Media',
@@ -28,6 +29,7 @@ export const libraryMessages = {
   'library.card.primaryMuscles': 'Primary muscles',
   'library.card.equipment': 'Equipment',
   'library.card.viewDetails': 'View Details',
+  'library.card.viewNamedDetails': 'View details for {name}',
 
   'library.modal.formGuide': '{category} · Form Guide',
   'library.modal.close': 'Close exercise details',
@@ -49,7 +51,7 @@ export const libraryMessages = {
   'library.modal.postureNotes': 'Posture & arched-back notes',
   'library.modal.demoLinks': 'Demo links',
   'library.modal.relatedDays': 'Related workout days',
-  'library.modal.accessoryWork': 'Optional / accessory work.',
+  'library.modal.noRelatedDays': 'This exercise is outside your weekly plan.',
   'library.modal.secondaryMuscles': 'Secondary muscles',
   'library.modal.difficulty': 'Difficulty',
   'library.modal.postureFocus': 'Posture focus',
@@ -93,6 +95,7 @@ export const libraryMessages = {
   'media.formGuideTitleFallback': 'Exercise form guide',
 
   'media.animation': 'Animation',
+  'media.relatedMovement': 'Related movement shown · {name} (Planfit)',
   'media.video': 'Video',
   'media.switchAria': 'Choose animation or video',
   'media.animationAlt': '{name} animation',
@@ -124,6 +127,7 @@ export const libraryMessages = {
   'mediaEditor.imageSaved': 'Image saved.',
   'mediaEditor.imageRemoved': 'Image removed — default restored.',
   'mediaEditor.videoRemoved': 'Video removed — default restored.',
+  'mediaEditor.videoSaved': 'Video link saved.',
   'mediaEditor.yourPhotoAlt': '{name} — your photo',
   'mediaEditor.yourVideoTitle': '{name} — your video',
 

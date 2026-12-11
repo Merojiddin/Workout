@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronRight,
   Clock3,
   Dumbbell,
@@ -25,6 +26,7 @@ import { ExerciseSwapSheet } from '../components/ExerciseSwapSheet'
 import { GuidedWorkoutPlayer } from '../components/GuidedWorkoutPlayer'
 import { useGuidedSession } from '../hooks/useGuidedSession'
 import { useLiveTimer } from '../hooks/useLiveTimer'
+import { useLocalToday } from '../hooks/useLocalToday'
 import { LiveRoundStats } from '../components/LiveRoundStats'
 import { LiveSetTable } from '../components/LiveSetTable'
 import { RemainingExercises } from '../components/RemainingExercises'
@@ -46,6 +48,7 @@ import {
   getActiveWorkoutSession,
   getCurrentExercise,
   getDoneSetsCount,
+  getNextUnfinishedSet,
   getTotalPlannedSets,
   getWorkoutElapsedSeconds,
   isDoneSet,
@@ -81,12 +84,12 @@ import {
 import type { WorkoutDisplaySettings } from '../utils/mediaUtils'
 import { useAuth } from '../context/AuthContext'
 import { t as translateText, useLanguage, useT } from '../i18n'
-import { useProfileIdentity } from '../hooks/useProfileIdentity'
 import * as workoutService from '../services/workoutService'
 import type { PageId } from '../types/navigation'
 import type { StandaloneWorkout } from '../types/workoutProgram'
 import {
   getActiveWorkoutProgram,
+  isRestDay,
   type ActiveWorkoutProgram,
 } from '../utils/activeWorkoutProgram'
 import {
@@ -96,6 +99,7 @@ import {
   type WorkoutExerciseSelections,
 } from '../utils/workoutSelectionUtils'
 import { getProgramsForLocation } from '../utils/workoutProgramLibrary'
+import { getScheduledWeekDays, getScheduleDayLabel, weeksSinceStart } from '../utils/workoutSchedule'
 
 interface TodayWorkoutProps {
   onNavigate: (page: PageId) => void
@@ -125,10 +129,14 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
   const [location, setLocation] = useState<TrainingLocation>(
     () => getWorkoutDisplaySettings().trainingLocation ?? 'home',
   )
-  const plan = activeProgram.days
+  const today = useLocalToday()
+  const weekDays = useMemo(
+    () => getScheduledWeekDays(activeProgram, today),
+    [activeProgram, today],
+  )
   const todayWorkout = useMemo(
-    () => getWorkoutForDate(new Date(), plan) as WorkoutDay,
-    [plan],
+    () => getWorkoutForDate(today, activeProgram.days, activeProgram) as WorkoutDay,
+    [activeProgram, today],
   )
   const exerciseLibrary = useMemo(
     () => getEffectiveExerciseLibrary() as LibraryExercise[],
@@ -149,7 +157,7 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
     [activeProgram, language],
   )
   // Auto-derived from the install date so no week picker is needed on screen.
-  const programWeek = useMemo(() => getCurrentProgramWeek(activeProgram), [activeProgram])
+  const programWeek = getCurrentProgramWeek(activeProgram, today)
 
   const [session, setSession] = useState<ActiveWorkoutSession | null>(() =>
     getActiveWorkoutSession(),
@@ -162,15 +170,17 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
 
     return existing.id === browsedPastSessionId ? 'intro' : 'prompt'
   })
-  const [selectedDay, setSelectedDay] = useState<WorkoutDay>(todayWorkout)
+  const [dayOverride, setDayOverride] = useState<{ date: Date; day: WorkoutDay } | null>(null)
+  const selectedDay = dayOverride?.date === today ? dayOverride.day : todayWorkout
   const [finishedSession, setFinishedSession] = useState<WorkoutSession | null>(null)
   const [finishError, setFinishError] = useState<string | null>(null)
-  const [restSignal, setRestSignal] = useState(0)
+  const [restRequest, setRestRequest] = useState<{ seconds: number } | null>(null)
   const [nowTs, setNowTs] = useState(() => Date.now())
   // The workout waiting on the answer to "start this one instead?". Held
   // rather than started so the question can still be answered with "no".
   const [pendingStart, setPendingStart] = useState<ActiveWorkoutSession | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
+  const nextSet = useMemo(() => session && getNextUnfinishedSet(session), [session])
 
   // Keep the elapsed time ticking while training.
   useEffect(() => {
@@ -209,7 +219,7 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
     setSession(fresh)
     setPendingStart(null)
     setStartError(null)
-    setRestSignal(0)
+    setRestRequest(null)
     setNowTs(Date.now())
     setScreen('active')
   }
@@ -311,27 +321,18 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
       reps: log.reps,
       timeSeconds: log.timeSeconds,
       weightKg: log.weightKg,
-      completedAt: new Date().toISOString(),
+      completedAt: exercise.sets[setIndex]?.completedAt ?? new Date().toISOString(),
     })
 
-    const isLastSet = setIndex >= exercise.sets.length - 1
-    const isLastExercise = exerciseIndex >= session.exercises.length - 1
-
-    if (isLastSet && isLastExercise) {
+    if (!nextSet) {
       finishWorkout(updated)
       return
     }
 
-    commit(
-      isLastSet
-        ? {
-            ...updated,
-            currentExerciseIndex: exerciseIndex + 1,
-            currentSetIndex: 0,
-          }
-        : { ...updated, currentSetIndex: setIndex + 1 },
-    )
-    setRestSignal((signal) => signal + 1)
+    commit({ ...updated, ...nextSet })
+    if (!isDoneSet(exercise.sets[setIndex])) {
+      setRestRequest({ seconds: exercise.restSeconds })
+    }
   }
 
   /** Add one unplanned set to the exercise on screen. */
@@ -450,7 +451,7 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
           nutrition={nutrition}
           onDone={() => {
             setFinishedSession(null)
-            setSelectedDay(todayWorkout)
+            setDayOverride(null)
             setScreen('intro')
           }}
           session={finishedSession}
@@ -488,6 +489,7 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
         displaySettings={displaySettings}
         exerciseLibrary={exerciseLibrary}
         finishError={finishError}
+        finishAfterSet={!nextSet}
         nowTs={nowTs}
         onAddSet={addSet}
         onAdvance={advance}
@@ -500,7 +502,7 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
         onGoToExercise={goToExercise}
         onGoToSet={goToSet}
         onSwapExercise={swapExercise}
-        restSignal={restSignal}
+        restRequest={restRequest}
         session={session}
       />
     )
@@ -510,12 +512,13 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
     <>
       <PreWorkoutScreen
         activeProgram={activeProgram}
+        weekDays={weekDays}
         location={location}
         onProgramChanged={(nextLocation) => {
           const next = getActiveWorkoutProgram()
           setActiveProgram(next)
           setLocation(nextLocation)
-          setSelectedDay(getWorkoutForDate(new Date(), next.days) as WorkoutDay)
+          setDayOverride(null)
         }}
         onDiscardPaused={() => session && discardSession(session)}
         onNavigate={onNavigate}
@@ -523,7 +526,7 @@ export function TodayWorkout({ onNavigate }: TodayWorkoutProps) {
           setNowTs(Date.now())
           setScreen('active')
         }}
-        onSelectDay={setSelectedDay}
+        onSelectDay={(day) => setDayOverride({ date: today, day })}
         onStart={startScheduledWorkout}
         onStartCardio={guided.start}
         onStartStandalone={startStandaloneWorkout}
@@ -557,6 +560,7 @@ type TrainingMode = 'workout' | 'cardio'
 
 interface PreWorkoutScreenProps {
   activeProgram: ActiveWorkoutProgram
+  weekDays: WorkoutDay[]
   location: TrainingLocation
   onProgramChanged: (location: TrainingLocation) => void
   onDiscardPaused: () => void
@@ -574,6 +578,7 @@ interface PreWorkoutScreenProps {
 
 function PreWorkoutScreen({
   activeProgram,
+  weekDays,
   location,
   onProgramChanged,
   onDiscardPaused,
@@ -587,9 +592,9 @@ function PreWorkoutScreen({
   programWeek,
   selectedDay,
 }: PreWorkoutScreenProps) {
-  const { firstName } = useProfileIdentity()
   const t = useT()
   const [showPicker, setShowPicker] = useState(false)
+  const pickerToggleRef = useRef<HTMLButtonElement>(null)
   const [mode, setMode] = useState<TrainingMode>('workout')
   const hasSelectedPlan = activeProgram.source === 'custom' || getProgramsForLocation(location).some(
     (program) => program.id === activeProgram.programId && program.version === activeProgram.programVersion,
@@ -627,10 +632,14 @@ function PreWorkoutScreen({
   })
   const exercises = hasSelectedPlan ? resolvedDay.exercises : []
   const hasExercises = exercises.length > 0
+  const scheduledRest = !hasExercises && isRestDay(selectedDay)
   const phase = activeProgram.progressionPhases.find((item) =>
     programWeek ? item.weeks.includes(programWeek) : false,
   )
-  const easyWeek = Boolean(phase?.setVolumeMultiplier)
+  const easyWeek = phase?.setVolumeMultiplier !== undefined && phase.setVolumeMultiplier < 1
+  const hasOtherWorkouts = mode === 'workout'
+    ? hasSelectedPlan && weekDays.length + activeProgram.standaloneWorkouts.length > 1
+    : cardioSessions.length > 1
 
   const totalSets = exercises.reduce(
     (total, exercise) => total + Math.max(1, Number(exercise.sets) || 1),
@@ -640,18 +649,9 @@ function PreWorkoutScreen({
   return (
     <section className="workout-page workout-page--intro">
       <header className="home-greeting">
-        <div>
-          <h1>
-            {firstName
-              ? t('workout.greeting', { name: firstName })
-              : t('workout.greetingAnonymous')}
-          </h1>
-          <p>{t('workout.greetingSub')}</p>
-        </div>
+        <h1>{t('workout.todaysWorkout')}</h1>
       </header>
 
-      {/* Above the plan card, because a workout already underway outranks the
-          one this screen is offering to start. */}
       {pausedSession ? (
         <ActiveWorkoutBanner
           onDiscard={onDiscardPaused}
@@ -665,62 +665,6 @@ function PreWorkoutScreen({
           setShowPicker(false)
           onProgramChanged(nextLocation)
         }} />
-
-      {/* The plan card: which program is running and how far into it you are. */}
-      {hasSelectedPlan ? <article className="plan-card">
-        <div className="plan-card__top">
-          <div>
-            <p className="eyebrow">{t('workout.currentPlan')}</p>
-            <h2>{activeProgram.programName}</h2>
-          </div>
-          <Dumbbell
-            aria-hidden="true"
-            className="plan-card__glyph"
-            size={26}
-            strokeWidth={2.1}
-          />
-        </div>
-        {programWeek && activeProgram.durationWeeks ? (
-          <>
-            <div className="plan-card__rail">
-              <span
-                style={{
-                  width: `${Math.min(
-                    100,
-                    Math.round((programWeek / activeProgram.durationWeeks) * 100),
-                  )}%`,
-                }}
-              />
-            </div>
-            <div className="plan-card__foot">
-              <span>
-                {t('workout.weekOf', {
-                  week: programWeek,
-                  total: activeProgram.durationWeeks,
-                })}
-              </span>
-              <span>
-                {Math.min(
-                  100,
-                  Math.round((programWeek / activeProgram.durationWeeks) * 100),
-                )}
-                %
-              </span>
-            </div>
-          </>
-        ) : null}
-      </article> : null}
-
-      <div className="section-title">
-        <h2>{t('workout.todaysWorkout')}</h2>
-        <span>
-          {mode === 'workout' && hasSelectedPlan
-            ? t('workout.dayNumber', { day: selectedDay.day })
-            : mode === 'cardio' && cardio
-              ? t(guidedLevelKeys[cardio.level])
-              : null}
-        </span>
-      </div>
 
       <article className="today-card">
         {/* Lifting and cardio are the two things this screen starts, so the
@@ -751,17 +695,28 @@ function PreWorkoutScreen({
           <>
             <div className="today-card__head">
               <div>
-                <h3>{selectedDay.name}</h3>
-                <p className="today-card__pills">
+                <p className="today-card__context">
+                  {getScheduleDayLabel(selectedDay.day, activeProgram.cycleWeeks)}
+                  {programWeek && activeProgram.durationWeeks && (
+                    <> · {t('workout.weekOf', { week: programWeek, total: activeProgram.durationWeeks })}</>
+                  )}
+                  {phase && !easyWeek && <> · {phase.name}</>}
+                </p>
+                <h2>{selectedDay.name}</h2>
+                {!scheduledRest && <p className="today-card__pills">
                   <span>
                     <ListChecks size={13} strokeWidth={2.4} aria-hidden="true" />
                     {t('workout.exerciseCount', { count: exercises.length })}
                   </span>
                   <span>
+                    <Layers size={13} strokeWidth={2.4} aria-hidden="true" />
+                    {t('review.volume.sets', { count: totalSets })}
+                  </span>
+                  <span>
                     <Clock3 size={13} strokeWidth={2.4} aria-hidden="true" />
                     {selectedDay.estimatedTime}
                   </span>
-                </p>
+                </p>}
               </div>
             </div>
 
@@ -787,11 +742,16 @@ function PreWorkoutScreen({
           <>
             <div className="today-card__head">
               <div>
-                <h3>{translateGuidedText(cardio.name)}</h3>
+                <p className="today-card__context">{t(guidedLevelKeys[cardio.level])}</p>
+                <h2>{translateGuidedText(cardio.name)}</h2>
                 <p className="today-card__pills">
                   <span>
                     <ListChecks size={13} strokeWidth={2.4} aria-hidden="true" />
                     {t('guided.moveCount', { count: cardioSummary.exerciseCount })}
+                  </span>
+                  <span>
+                    <Layers size={13} strokeWidth={2.4} aria-hidden="true" />
+                    {t('guided.roundCount', { count: cardioSummary.rounds })}
                   </span>
                   <span>
                     <Clock3 size={13} strokeWidth={2.4} aria-hidden="true" />
@@ -816,48 +776,104 @@ function PreWorkoutScreen({
             </button>
           </>
         ) : null}
+        {hasOtherWorkouts && (
+          <button
+            aria-expanded={showPicker}
+            aria-controls={showPicker ? 'today-workout-options' : undefined}
+            className="today-picker__toggle"
+            onClick={() => setShowPicker((open) => !open)}
+            ref={pickerToggleRef}
+            type="button"
+          >
+            {mode === 'workout'
+              ? t(showPicker ? 'workout.hideOtherDays' : 'workout.showOtherDays')
+              : t(showPicker ? 'workout.hideOtherSessions' : 'workout.showOtherSessions')}
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+        )}
+
+        {showPicker && hasOtherWorkouts ? (
+          mode === 'workout' ? (
+            <div
+              id="today-workout-options"
+              className="today-picker"
+              role="group"
+              aria-label={t('workout.chooseWorkout')}
+            >
+              {weekDays.map((day) => (
+                <button
+                  aria-pressed={day.day === selectedDay.day}
+                  className={`today-picker__day${
+                    day.day === selectedDay.day ? ' today-picker__day--active' : ''
+                  }`}
+                  key={day.day}
+                  onClick={() => {
+                    onSelectDay(day)
+                    setShowPicker(false)
+                    pickerToggleRef.current?.focus()
+                  }}
+                  type="button"
+                >
+                  <strong>{day.name}</strong>
+                  <small>{getScheduleDayLabel(day.day, activeProgram.cycleWeeks)} · {day.estimatedTime}</small>
+                </button>
+              ))}
+
+              {activeProgram.standaloneWorkouts.map((workout) => (
+                <button
+                  className="today-picker__day today-picker__day--extra"
+                  key={workout.id}
+                  onClick={() => onStartStandalone(resolveStandalone(workout, location))}
+                  type="button"
+                >
+                  <strong>{workout.name}</strong>
+                  <small>{t('workout.extraStartsNow')}</small>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div
+              id="today-workout-options"
+              className="today-picker"
+              role="group"
+              aria-label={t('workout.chooseSession')}
+            >
+              {cardioSessions.map((session) => (
+                <button
+                  aria-pressed={session.id === cardio?.id}
+                  className={`today-picker__day${
+                    session.id === cardio?.id ? ' today-picker__day--active' : ''
+                  }`}
+                  key={session.id}
+                  onClick={() => {
+                    setCardioId(session.id)
+                    setShowPicker(false)
+                    pickerToggleRef.current?.focus()
+                  }}
+                  type="button"
+                >
+                  <strong>{translateGuidedText(session.name)}</strong>
+                  <small>
+                    {t('guided.minutes', {
+                      count: getGuidedWorkoutMinutes(
+                        getGuidedWorkoutSummary(session).totalSeconds,
+                      ),
+                    })}
+                    {' · '}
+                    {t(guidedLevelKeys[session.level])}
+                  </small>
+                </button>
+              ))}
+            </div>
+          )
+        ) : null}
       </article>
 
       {mode === 'workout' ? (
         hasExercises ? (
           <>
-            {/* Three numbers about the session ahead, the mockup's summary row. */}
-            <div className="summary-grid">
-              <div className="summary-stat">
-                <ListChecks
-                  aria-hidden="true"
-                  className="summary-stat__icon summary-stat__icon--accent"
-                  size={19}
-                  strokeWidth={2.2}
-                />
-                <strong>{exercises.length}</strong>
-                <span>{t('workout.statExercises')}</span>
-              </div>
-              <div className="summary-stat">
-                <Layers
-                  aria-hidden="true"
-                  className="summary-stat__icon summary-stat__icon--warm"
-                  size={19}
-                  strokeWidth={2.2}
-                />
-                <strong>{totalSets}</strong>
-                <span>{t('workout.statWorkingSets')}</span>
-              </div>
-              <div className="summary-stat">
-                <Clock3
-                  aria-hidden="true"
-                  className="summary-stat__icon summary-stat__icon--cool"
-                  size={19}
-                  strokeWidth={2.2}
-                />
-                <strong>{selectedDay.estimatedTime.replace(/\s*min\s*$/i, '')}</strong>
-                <span>{t('workout.statMinutes')}</span>
-              </div>
-            </div>
-
             <div className="section-title">
               <h2>{t('workout.exercisesHeading')}</h2>
-              <span>{exercises.length}</span>
             </div>
 
             <ol className="today-exercise-list">
@@ -877,7 +893,7 @@ function PreWorkoutScreen({
           </>
         ) : (
           <article className="today-empty">
-            <p>{hasSelectedPlan ? t('workout.emptyDay') : t('workout.noPlanForLocation', {
+            <p>{hasSelectedPlan ? t(scheduledRest ? 'workout.scheduledRest' : 'workout.emptyDay') : t('workout.noPlanForLocation', {
               location: t(location === 'home' ? 'workout.locationHome' : 'workout.locationGym'),
             })}</p>
             {hasSelectedPlan ? <button
@@ -891,44 +907,8 @@ function PreWorkoutScreen({
         )
       ) : cardio && cardioSummary ? (
         <>
-          {/* The same three numbers, counted the way a timed session counts:
-              movements rather than exercises, rounds rather than sets. */}
-          <div className="summary-grid">
-            <div className="summary-stat">
-              <ListChecks
-                aria-hidden="true"
-                className="summary-stat__icon summary-stat__icon--accent"
-                size={19}
-                strokeWidth={2.2}
-              />
-              <strong>{cardioSummary.exerciseCount}</strong>
-              <span>{t('workout.statMoves')}</span>
-            </div>
-            <div className="summary-stat">
-              <Layers
-                aria-hidden="true"
-                className="summary-stat__icon summary-stat__icon--warm"
-                size={19}
-                strokeWidth={2.2}
-              />
-              <strong>{cardioSummary.rounds}</strong>
-              <span>{t('workout.statRounds')}</span>
-            </div>
-            <div className="summary-stat">
-              <Clock3
-                aria-hidden="true"
-                className="summary-stat__icon summary-stat__icon--cool"
-                size={19}
-                strokeWidth={2.2}
-              />
-              <strong>{getGuidedWorkoutMinutes(cardioSummary.totalSeconds)}</strong>
-              <span>{t('workout.statMinutes')}</span>
-            </div>
-          </div>
-
           <div className="section-title">
             <h2>{t('workout.movementsHeading')}</h2>
-            <span>{cardio.steps.length}</span>
           </div>
 
           <ol className="today-exercise-list">
@@ -967,97 +947,10 @@ function PreWorkoutScreen({
         </article>
       )}
 
-      {mode === 'cardio' || hasSelectedPlan ? <button
-        aria-expanded={showPicker}
-        className="today-picker__toggle"
-        onClick={() => setShowPicker((open) => !open)}
-        type="button"
-      >
-        {mode === 'workout'
-          ? showPicker
-            ? t('workout.hideOtherDays')
-            : t('workout.showOtherDays')
-          : showPicker
-            ? t('workout.hideOtherSessions')
-            : t('workout.showOtherSessions')}
-      </button> : null}
-
-      {showPicker && (mode === 'cardio' || hasSelectedPlan) ? (
-        mode === 'workout' ? (
-          <div
-            className="today-picker"
-            role="group"
-            aria-label={t('workout.chooseWorkout')}
-          >
-            {activeProgram.days.map((day) => (
-              <button
-                aria-pressed={day.day === selectedDay.day}
-                className={`today-picker__day${
-                  day.day === selectedDay.day ? ' today-picker__day--active' : ''
-                }`}
-                key={day.day}
-                onClick={() => {
-                  onSelectDay(day)
-                  setShowPicker(false)
-                }}
-                type="button"
-              >
-                <strong>{day.name}</strong>
-                <small>{day.estimatedTime}</small>
-              </button>
-            ))}
-
-            {activeProgram.standaloneWorkouts.map((workout) => (
-              <button
-                className="today-picker__day today-picker__day--extra"
-                key={workout.id}
-                onClick={() => onStartStandalone(resolveStandalone(workout, location))}
-                type="button"
-              >
-                <strong>{workout.name}</strong>
-                <small>{t('workout.extraStartsNow')}</small>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div
-            className="today-picker"
-            role="group"
-            aria-label={t('workout.chooseSession')}
-          >
-            {cardioSessions.map((session) => (
-              <button
-                aria-pressed={session.id === cardio?.id}
-                className={`today-picker__day${
-                  session.id === cardio?.id ? ' today-picker__day--active' : ''
-                }`}
-                key={session.id}
-                onClick={() => {
-                  setCardioId(session.id)
-                  setShowPicker(false)
-                }}
-                type="button"
-              >
-                <strong>{translateGuidedText(session.name)}</strong>
-                <small>
-                  {t('guided.minutes', {
-                    count: getGuidedWorkoutMinutes(
-                      getGuidedWorkoutSummary(session).totalSeconds,
-                    ),
-                  })}
-                  {' · '}
-                  {t(guidedLevelKeys[session.level])}
-                </small>
-              </button>
-            ))}
-          </div>
-        )
-      ) : null}
-
       {/* Cardio is only one of the guided categories, so the way through to
           abs, posture and stretching sits under the cardio list rather than
           competing with the card above. */}
-      {mode === 'cardio' ? (
+      {mode === 'cardio' && cardio ? (
         <button
           className="guided-entry"
           onClick={() => onNavigate('guided-workouts')}
@@ -1085,6 +978,7 @@ interface LiveWorkoutScreenProps {
   displaySettings: WorkoutDisplaySettings
   exerciseLibrary: LibraryExercise[]
   finishError: string | null
+  finishAfterSet: boolean
   nowTs: number
   onAddSet: () => void
   onAdvance: (log: OptionalSetLogValues) => void
@@ -1094,20 +988,15 @@ interface LiveWorkoutScreenProps {
   onGoToExercise: (index: number) => void
   onGoToSet: (setIndex: number) => void
   onSwapExercise: (variant: ActiveExerciseVariant) => void
-  restSignal: number
+  restRequest: { seconds: number } | null
   session: ActiveWorkoutSession
-}
-
-const EMPTY_LOG: OptionalSetLogValues = {
-  reps: null,
-  timeSeconds: null,
-  weightKg: null,
 }
 
 function LiveWorkoutScreen({
   displaySettings,
   exerciseLibrary,
   finishError,
+  finishAfterSet,
   nowTs,
   onAddSet,
   onAdvance,
@@ -1117,21 +1006,19 @@ function LiveWorkoutScreen({
   onGoToExercise,
   onGoToSet,
   onSwapExercise,
-  restSignal,
+  restRequest,
   session,
 }: LiveWorkoutScreenProps) {
   const t = useT()
   const [listOpen, setListOpen] = useState(false)
   const [swapOpen, setSwapOpen] = useState(false)
   const [showFormGuide, setShowFormGuide] = useState(false)
-  const [pendingLog, setPendingLog] = useState<OptionalSetLogValues>(EMPTY_LOG)
-  // What the stopwatch counted for this set, offered to the log's Sec field.
-  const [timedSeconds, setTimedSeconds] = useState<number | null>(null)
+  const primaryInput = useRef<HTMLInputElement>(null)
 
   const exercise = getCurrentExercise(session)
   const exerciseIndex = session.currentExerciseIndex
   const setIndex = session.currentSetIndex
-  const setKey = `${exerciseIndex}-${setIndex}`
+  const setKey = `${exerciseIndex}-${exercise?.exerciseId}-${setIndex}`
 
   // A timed exercise names how long the work lasts ("2 min", "20-40 sec"):
   // the low end of that is the mark the stopwatch chimes on.
@@ -1146,7 +1033,7 @@ function LiveWorkoutScreen({
   }, [exercise?.targetDuration, exercise?.targetReps, timed])
 
   const timer = useLiveTimer({
-    exerciseKey: `${exerciseIndex}-${exercise?.exerciseId ?? ''}`,
+    setKey,
     goalSeconds,
     restSeconds: exercise?.restSeconds ?? 0,
     timed,
@@ -1171,31 +1058,14 @@ function LiveWorkoutScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exerciseIndex, exercise?.exerciseId, exerciseLibrary, usesLibraryOptions])
 
-  // The pending values belong to one set only.
+  const previousRestRequest = useRef(restRequest)
+  const { startRest } = timer
   useEffect(() => {
-    setPendingLog(EMPTY_LOG)
-    setTimedSeconds(null)
-  }, [setKey])
-
-  // Holding the stopwatch is how a timed set ends, so what it counted is
-  // handed to the log rather than typed in again.
-  useEffect(() => {
-    if (timer.mode === 'work' && !timer.running && timer.seconds > 0) {
-      setTimedSeconds(timer.seconds)
+    if (restRequest && restRequest !== previousRestRequest.current) {
+      startRest(restRequest.seconds)
     }
-  }, [timer.mode, timer.running, timer.seconds])
-
-  // A saved set sends the ring into its rest, or back to a fresh 0:00.
-  const firstRestSignal = useRef(restSignal)
-  useEffect(() => {
-    if (restSignal === firstRestSignal.current) {
-      return
-    }
-
-    timer.startRest()
-    // Only the signal should retrigger this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restSignal])
+    previousRestRequest.current = restRequest
+  }, [restRequest, startRest])
 
   if (!exercise) {
     // Not the training layout: there is nothing to train, so the app's own
@@ -1215,10 +1085,11 @@ function LiveWorkoutScreen({
 
   const totalSets = exercise.sets.length
   const canSwap = swapOptions.length > 1
-  const isLastSet = setIndex >= totalSets - 1
   const isLastExercise = exerciseIndex >= session.exercises.length - 1
   const atStart = setIndex === 0 && exerciseIndex === 0
   const remainingCount = countRemainingExercises(session.exercises, exerciseIndex)
+  const runningSetSeconds =
+    timed && timer.mode === 'work' && timer.running && timer.seconds > 0 ? timer.seconds : null
   const formGuideExercise = findLibraryExerciseForWorkout(
     {
       id: exercise.exerciseId,
@@ -1346,7 +1217,12 @@ function LiveWorkoutScreen({
 
         <LiveRoundStats
           exercise={exercise}
-          onToggleTimer={timer.toggle}
+          onToggleTimer={() => {
+            if (runningSetSeconds !== null && primaryInput.current) {
+              primaryInput.current.value = String(runningSetSeconds)
+            }
+            timer.toggle()
+          }}
           timer={timer}
         />
 
@@ -1376,12 +1252,16 @@ function LiveWorkoutScreen({
           here - its ring above is its own button. */}
       <div className="live-dock">
         <OptionalSetLog
+          formId="live-set-log"
           initialData={seedSetFromPrevious(exercise.sets, setIndex)}
+          key={setKey}
           loggingMode={exercise.loggingMode}
           onAddSet={onAddSet}
-          onChange={setPendingLog}
-          setKey={setKey}
-          timeSecondsHint={timedSeconds}
+          onSubmit={(values) => onAdvance({
+            ...values,
+            timeSeconds: values.timeSeconds ?? runningSetSeconds,
+          })}
+          primaryInputRef={primaryInput}
         />
 
         <div className="live-dock__row">
@@ -1397,23 +1277,18 @@ function LiveWorkoutScreen({
 
           <button
             className="workout-primary-button"
-            onClick={() => onAdvance(pendingLog)}
-            type="button"
+            form="live-set-log"
+            type="submit"
           >
-            {isLastSet && isLastExercise ? (
+            {finishAfterSet ? (
               <>
                 <Flag size={20} strokeWidth={2.4} aria-hidden="true" />
                 {t('live.finishWorkout')}
               </>
-            ) : isLastSet ? (
-              <>
-                <Check size={20} strokeWidth={2.4} aria-hidden="true" />
-                {t('live.nextExercise')}
-              </>
             ) : (
               <>
                 <Check size={20} strokeWidth={2.4} aria-hidden="true" />
-                {t('live.nextSet')}
+                {isDoneSet(exercise.sets[setIndex]) ? t('live.saveSet') : t('live.completeSet')}
               </>
             )}
           </button>
@@ -1484,10 +1359,13 @@ function LiveWorkoutScreen({
 // ---------------------------------------------------------------------------
 
 /** Week number derived from the install date, so nothing has to be selected. */
-function getCurrentProgramWeek(activeProgram: ActiveWorkoutProgram): number | null {
+function getCurrentProgramWeek(activeProgram: ActiveWorkoutProgram, today: Date): number | null {
   const durationWeeks = Number(activeProgram.durationWeeks)
   if (!Number.isInteger(durationWeeks) || durationWeeks < 1) {
     return null
+  }
+  if (activeProgram.cycleWeeks === 2) {
+    return Math.min(durationWeeks, 1 + weeksSinceStart(activeProgram.installedAt, today))
   }
 
   const installedAt = activeProgram.installedAt
@@ -1498,7 +1376,7 @@ function getCurrentProgramWeek(activeProgram: ActiveWorkoutProgram): number | nu
   }
 
   const elapsedWeeks = Math.floor(
-    Math.max(0, Date.now() - installedAt) / (7 * 24 * 60 * 60 * 1000),
+    Math.max(0, today.getTime() - installedAt) / (7 * 24 * 60 * 60 * 1000),
   )
   return Math.min(durationWeeks, elapsedWeeks + 1)
 }
@@ -1606,15 +1484,15 @@ function resumeSetIndex(exercise: ActiveExercise | undefined): number {
  *
  * Reps are left blank because they genuinely change set to set, but the weight
  * on the bar usually does not: carrying the last one forward within the same
- * exercise saves retyping it for every set. An untouched seed is never written
- * back on its own -- `advance` only stores what the inputs report.
+ * exercise saves retyping it for every set. Completed entries keep their
+ * exact values, including a deliberately blank weight.
  */
 function seedSetFromPrevious(
   sets: ActiveSet[],
   setIndex: number,
 ): ActiveSet | undefined {
   const current = sets[setIndex]
-  if (!current || current.weightKg !== null) {
+  if (!current || isDoneSet(current) || current.weightKg !== null) {
     return current
   }
 

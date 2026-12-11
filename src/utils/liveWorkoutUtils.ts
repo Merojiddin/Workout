@@ -552,23 +552,36 @@ export function getDoneSetsCount(
 }
 
 /**
- * How many exercises are left *after* the one on screen. The screen labels
- * this "Rest of the workout", so counting the current one would make the
- * number never go down. Earlier exercises still count while unfinished:
- * jumping around the list leaves gaps that are genuinely still to do.
+ * Continue in plan order and wrap to earlier unfinished sets after a jump.
+ * The current set is excluded because the caller is about to complete it.
  */
+export function getNextUnfinishedSet(session: ActiveWorkoutSession) {
+  let firstOpen: { currentExerciseIndex: number; currentSetIndex: number } | null = null
+
+  for (const [exerciseIndex, exercise] of session.exercises.entries()) {
+    for (const [setIndex, set] of exercise.sets.entries()) {
+      const sameExercise = exerciseIndex === session.currentExerciseIndex
+      if (isDoneSet(set) || (sameExercise && setIndex === session.currentSetIndex)) {
+        continue
+      }
+      const position = { currentExerciseIndex: exerciseIndex, currentSetIndex: setIndex }
+      if (exerciseIndex > session.currentExerciseIndex || (sameExercise && setIndex > session.currentSetIndex)) {
+        return position
+      }
+      firstOpen ??= position
+    }
+  }
+  return firstOpen
+}
+
+/** Other exercises that still have a set left, including ones skipped earlier. */
 export function countRemainingExercises(
   exercises: ActiveExercise[],
   currentIndex: number,
 ): number {
-  return safeArray<ActiveExercise>(exercises).reduce(
-    (count, exercise, index) =>
-      index !== currentIndex &&
-      (index > currentIndex || !safeArray<ActiveSet>(exercise?.sets).every(isDoneSet))
-        ? count + 1
-        : count,
-    0,
-  )
+  return safeArray<ActiveExercise>(exercises).filter((exercise, index) =>
+    index !== currentIndex && safeArray<ActiveSet>(exercise?.sets).some((set) => !isDoneSet(set)),
+  ).length
 }
 
 function normalizeActiveSession(value: unknown): ActiveWorkoutSession | null {
@@ -582,6 +595,7 @@ function normalizeActiveSession(value: unknown): ActiveWorkoutSession | null {
   }
   const sessionType: WorkoutSessionType =
     value.sessionType === 'standalone' ? 'standalone' : 'scheduled'
+  const currentExerciseIndex = clampIndex(value.currentExerciseIndex, exercises.length)
 
   return {
     id: toText(value.id, `${Date.now()}`),
@@ -606,8 +620,8 @@ function normalizeActiveSession(value: unknown): ActiveWorkoutSession | null {
     startedAt: toText(value.startedAt, new Date().toISOString()),
     finishedAt:
       typeof value.finishedAt === 'string' ? value.finishedAt : null,
-    currentExerciseIndex: clampIndex(value.currentExerciseIndex, exercises.length),
-    currentSetIndex: Math.max(0, toNumber(value.currentSetIndex, 0)),
+    currentExerciseIndex,
+    currentSetIndex: clampIndex(value.currentSetIndex, exercises[currentExerciseIndex].sets.length),
     completed: value.completed === true,
     exercises,
   }

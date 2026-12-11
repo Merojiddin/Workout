@@ -21,7 +21,7 @@
  * holds no credential, only the identity of whoever the browser already has a
  * Supabase refresh token for.
  */
-const LAST_SIGNED_IN_USER_KEY = 'lastSignedInUser'
+export const LAST_SIGNED_IN_USER_KEY = 'lastSignedInUser'
 
 export interface RememberedUser {
   id: string
@@ -36,7 +36,7 @@ function canUseLocalStorage(): boolean {
   }
 }
 
-export function readLastSignedInUser(): RememberedUser | null {
+export function readLastSignedInUser(sessionStorageKey?: string): RememberedUser | null {
   if (!canUseLocalStorage()) {
     return null
   }
@@ -55,6 +55,13 @@ export function readLastSignedInUser(): RememberedUser | null {
     const { id, email } = parsed as Partial<RememberedUser>
     if (typeof id !== 'string' || id.trim() === '') {
       return null
+    }
+
+    // A replacement Supabase project on the same web origin gets a different
+    // SDK session key. Restore the identity only alongside its own credential.
+    if (sessionStorageKey) {
+      const session = window.localStorage.getItem(sessionStorageKey)
+      if (!session || JSON.parse(session)?.user?.id !== id) return null
     }
 
     return { id, email: typeof email === 'string' ? email : null }
@@ -85,14 +92,15 @@ export function rememberSignedInUser(user: {
   }
 }
 
-export function forgetSignedInUser(): void {
+export function forgetSignedInUser(): boolean {
   if (!canUseLocalStorage()) {
-    return
+    return false
   }
 
   try {
     window.localStorage.removeItem(LAST_SIGNED_IN_USER_KEY)
+    return window.localStorage.getItem(LAST_SIGNED_IN_USER_KEY) === null
   } catch {
-    // Best effort.
+    return false
   }
 }

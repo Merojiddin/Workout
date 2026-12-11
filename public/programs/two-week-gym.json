@@ -1,0 +1,549 @@
+{
+  "id": "two-week-gym",
+  "name": "Two-week gym plan (Giáo án hai tuần tại phòng gym)",
+  "version": "1.0.0",
+  "updatedAt": "2026-12-11",
+  "description": "Three full-body gym sessions on Monday, Wednesday and Friday. Main lifts repeat each week, with a few different accessory exercises in Week B. (Ba buổi tập toàn thân ở phòng gym vào thứ Hai, thứ Tư và thứ Sáu. Các bài chính lặp lại mỗi tuần và một vài bài bổ trợ thay đổi vào tuần B.)",
+  "cycleWeeks": 2,
+  "trainingLocations": [
+    "gym"
+  ],
+  "goals": [
+    "Build muscle and track progress on the main lifts. (Tăng cơ và theo dõi tiến bộ ở các bài chính.)"
+  ],
+  "benchmarkExerciseIds": [
+    "leg-press",
+    "dumbbell-bench-press",
+    "cable-row"
+  ],
+  "rules": {
+    "effort": [
+      "Choose a weight that leaves about two good reps in reserve. (Chọn mức tạ sao cho cuối mỗi hiệp bạn vẫn có thể thực hiện thêm khoảng hai lần đúng kỹ thuật.)"
+    ],
+    "progression": [
+      "When every set reaches the top of its rep range with good form, add the smallest available weight next time. (Khi tất cả các hiệp đạt mức lặp cao nhất với kỹ thuật tốt, hãy tăng mức tạ nhỏ nhất có thể ở lần tập sau.)",
+      "Compare each accessory with the last time you did that exact exercise. (So sánh mỗi bài bổ trợ với lần gần nhất bạn tập đúng bài đó.)"
+    ],
+    "rest": [
+      "Warm up with lighter sets of the first lift before starting your working sets. (Khởi động với vài hiệp nhẹ của bài đầu tiên trước khi vào các hiệp chính.)"
+    ]
+  },
+  "days": [
+    {
+      "day": 1,
+      "name": "Full body · Press and row (Toàn thân · Đẩy ngực và kéo lưng)",
+      "estimatedTime": "40-50 min",
+      "focus": [
+        "Legs",
+        "Chest",
+        "Back",
+        "Shoulders"
+      ],
+      "exercises": [
+        {
+          "id": "leg-press",
+          "name": "Leg Press (Đạp đùi)",
+          "muscleGroup": "Quads / Glutes",
+          "equipment": "Weight machine",
+          "formTips": [
+            "Keep your heels down and your hips against the pad. (Giữ gót chân trên bàn đạp và hông tựa vào đệm.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "dumbbell-bench-press",
+          "name": "Dumbbell Bench Press (Đẩy ngực nằm với tạ đơn)",
+          "muscleGroup": "Chest",
+          "equipment": "Dumbbells / Bench",
+          "formTips": [
+            "Plant your feet and lower the weights with control. (Đặt vững hai chân và hạ tạ có kiểm soát.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "cable-row",
+          "name": "Seated Cable Row (Ngồi kéo cáp)",
+          "muscleGroup": "Back",
+          "equipment": "Cable machine",
+          "formTips": [
+            "Keep your torso steady as you draw your elbows back. (Giữ thân người ổn định khi kéo khuỷu tay về sau.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "seated-leg-curl",
+          "name": "Seated Leg Curl (Ngồi gập chân)",
+          "muscleGroup": "Hamstrings",
+          "equipment": "Weight machine",
+          "formTips": [
+            "Align your knees with the machine pivot before starting. (Chỉnh đầu gối ngang trục xoay của máy trước khi tập.)"
+          ],
+          "sets": 2,
+          "repRange": "10-15",
+          "restSeconds": 75,
+          "targetRir": "2"
+        },
+        {
+          "id": "dumbbell-lateral-raise",
+          "name": "Dumbbell Lateral Raise (Dang vai với tạ đơn)",
+          "muscleGroup": "Shoulders",
+          "equipment": "Dumbbells",
+          "formTips": [
+            "Lead with your elbows and keep the lift smooth. (Dẫn động bằng khuỷu tay và nâng tạ từ tốn.)"
+          ],
+          "sets": 2,
+          "repRange": "12-15",
+          "restSeconds": 60,
+          "targetRir": "2"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "name": "Rest (Nghỉ)",
+      "estimatedTime": "0 min",
+      "focus": [
+        "Rest"
+      ],
+      "exercises": []
+    },
+    {
+      "day": 3,
+      "name": "Full body · Hip hinge and pulldown (Toàn thân · Gập hông và kéo xô)",
+      "estimatedTime": "40-50 min",
+      "focus": [
+        "Legs",
+        "Back",
+        "Chest",
+        "Arms",
+        "Abs"
+      ],
+      "exercises": [
+        {
+          "id": "dumbbell-romanian-deadlift",
+          "name": "Dumbbell Romanian Deadlift (Deadlift Romania với tạ đơn)",
+          "muscleGroup": "Hamstrings / Glutes",
+          "equipment": "Dumbbells",
+          "formTips": [
+            "Push your hips back and keep the dumbbells close to your legs. (Đẩy hông ra sau và giữ tạ sát chân.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "neutral-grip-lat-pulldown",
+          "name": "Neutral-Grip Lat Pulldown (Kéo xô tay cầm song song)",
+          "muscleGroup": "Back",
+          "equipment": "Cable machine",
+          "formTips": [
+            "Drive your elbows down toward your ribs. (Kéo hai khuỷu tay xuống sát hai bên sườn.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "incline-dumbbell-press",
+          "name": "Incline Dumbbell Press (Đẩy ngực ghế dốc với tạ đơn)",
+          "muscleGroup": "Chest",
+          "equipment": "Dumbbells / Bench",
+          "formTips": [
+            "Keep both feet planted and your upper back against the bench. (Đặt hai chân vững trên sàn và giữ lưng trên tựa ghế.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "hammer-curl",
+          "name": "Hammer Curl (Cuốn tạ tay kiểu búa)",
+          "muscleGroup": "Arms",
+          "equipment": "Dumbbells",
+          "formTips": [
+            "Keep your palms facing in and your elbows close to your sides. (Để hai lòng bàn tay hướng vào nhau và giữ khuỷu tay sát thân.)"
+          ],
+          "sets": 2,
+          "repRange": "10-15",
+          "restSeconds": 60,
+          "targetRir": "2"
+        },
+        {
+          "id": "dead-bug",
+          "name": "Dead Bug (Bọ chết)",
+          "muscleGroup": "Abs",
+          "equipment": "Mat",
+          "formTips": [
+            "Move the opposite arm and leg while keeping your lower back steady. (Duỗi tay và chân đối diện trong khi giữ lưng dưới ổn định.)"
+          ],
+          "sets": 2,
+          "repRange": "6-10 per side",
+          "restSeconds": 45,
+          "targetRir": "2"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "name": "Rest (Nghỉ)",
+      "estimatedTime": "0 min",
+      "focus": [
+        "Rest"
+      ],
+      "exercises": []
+    },
+    {
+      "day": 5,
+      "name": "Full body · Squat and press (Toàn thân · Squat và đẩy ngực)",
+      "estimatedTime": "40-50 min",
+      "focus": [
+        "Legs",
+        "Chest",
+        "Back",
+        "Calves"
+      ],
+      "exercises": [
+        {
+          "id": "goblet-squat",
+          "name": "Goblet Squat (Squat ôm tạ trước ngực)",
+          "muscleGroup": "Quads / Glutes",
+          "equipment": "Dumbbells",
+          "formTips": [
+            "Keep the dumbbell close to your chest as you squat. (Giữ tạ sát ngực khi hạ người.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "dumbbell-bench-press",
+          "name": "Dumbbell Bench Press (Đẩy ngực nằm với tạ đơn)",
+          "muscleGroup": "Chest",
+          "equipment": "Dumbbells / Bench",
+          "formTips": [
+            "Plant your feet and lower the weights with control. (Đặt vững hai chân và hạ tạ có kiểm soát.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "cable-row",
+          "name": "Seated Cable Row (Ngồi kéo cáp)",
+          "muscleGroup": "Back",
+          "equipment": "Cable machine",
+          "formTips": [
+            "Keep your torso steady as you draw your elbows back. (Giữ thân người ổn định khi kéo khuỷu tay về sau.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "weighted-single-leg-calf-raise",
+          "name": "Weighted Single-Leg Calf Raise (Nhón bắp chân một chân với tạ)",
+          "muscleGroup": "Calves",
+          "equipment": "Dumbbells",
+          "formTips": [
+            "Use a support for balance and lower your heel slowly. (Vịn tay để giữ thăng bằng và hạ gót chân chậm.)"
+          ],
+          "sets": 2,
+          "repRange": "10-15 per side",
+          "restSeconds": 75,
+          "targetRir": "2"
+        }
+      ]
+    },
+    {
+      "day": 6,
+      "name": "Rest (Nghỉ)",
+      "estimatedTime": "0 min",
+      "focus": [
+        "Rest"
+      ],
+      "exercises": []
+    },
+    {
+      "day": 7,
+      "name": "Rest (Nghỉ)",
+      "estimatedTime": "0 min",
+      "focus": [
+        "Rest"
+      ],
+      "exercises": []
+    },
+    {
+      "day": 8,
+      "name": "Full body · Press and row (Toàn thân · Đẩy ngực và kéo lưng)",
+      "estimatedTime": "40-50 min",
+      "focus": [
+        "Legs",
+        "Chest",
+        "Back",
+        "Shoulders"
+      ],
+      "exercises": [
+        {
+          "id": "leg-press",
+          "name": "Leg Press (Đạp đùi)",
+          "muscleGroup": "Quads / Glutes",
+          "equipment": "Weight machine",
+          "formTips": [
+            "Keep your heels down and your hips against the pad. (Giữ gót chân trên bàn đạp và hông tựa vào đệm.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "dumbbell-bench-press",
+          "name": "Dumbbell Bench Press (Đẩy ngực nằm với tạ đơn)",
+          "muscleGroup": "Chest",
+          "equipment": "Dumbbells / Bench",
+          "formTips": [
+            "Plant your feet and lower the weights with control. (Đặt vững hai chân và hạ tạ có kiểm soát.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "cable-row",
+          "name": "Seated Cable Row (Ngồi kéo cáp)",
+          "muscleGroup": "Back",
+          "equipment": "Cable machine",
+          "formTips": [
+            "Keep your torso steady as you draw your elbows back. (Giữ thân người ổn định khi kéo khuỷu tay về sau.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "lying-leg-curl",
+          "name": "Lying Leg Curl (Nằm gập chân)",
+          "muscleGroup": "Hamstrings",
+          "equipment": "Weight machine",
+          "formTips": [
+            "Keep your hips on the pad as you bend your knees. (Giữ hông áp vào đệm khi gập gối.)"
+          ],
+          "sets": 2,
+          "repRange": "10-15",
+          "restSeconds": 75,
+          "targetRir": "2"
+        },
+        {
+          "id": "cable-lateral-raise",
+          "name": "Cable Lateral Raise (Dang vai với cáp)",
+          "muscleGroup": "Shoulders",
+          "equipment": "Cable machine",
+          "formTips": [
+            "Keep the cable under tension as you lower your arm. (Giữ dây cáp căng khi hạ tay xuống.)"
+          ],
+          "sets": 2,
+          "repRange": "12-15",
+          "restSeconds": 60,
+          "targetRir": "2"
+        }
+      ]
+    },
+    {
+      "day": 9,
+      "name": "Rest (Nghỉ)",
+      "estimatedTime": "0 min",
+      "focus": [
+        "Rest"
+      ],
+      "exercises": []
+    },
+    {
+      "day": 10,
+      "name": "Full body · Hip hinge and pulldown (Toàn thân · Gập hông và kéo xô)",
+      "estimatedTime": "40-50 min",
+      "focus": [
+        "Legs",
+        "Back",
+        "Chest",
+        "Arms",
+        "Abs"
+      ],
+      "exercises": [
+        {
+          "id": "dumbbell-romanian-deadlift",
+          "name": "Dumbbell Romanian Deadlift (Deadlift Romania với tạ đơn)",
+          "muscleGroup": "Hamstrings / Glutes",
+          "equipment": "Dumbbells",
+          "formTips": [
+            "Push your hips back and keep the dumbbells close to your legs. (Đẩy hông ra sau và giữ tạ sát chân.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "neutral-grip-lat-pulldown",
+          "name": "Neutral-Grip Lat Pulldown (Kéo xô tay cầm song song)",
+          "muscleGroup": "Back",
+          "equipment": "Cable machine",
+          "formTips": [
+            "Drive your elbows down toward your ribs. (Kéo hai khuỷu tay xuống sát hai bên sườn.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "incline-dumbbell-press",
+          "name": "Incline Dumbbell Press (Đẩy ngực ghế dốc với tạ đơn)",
+          "muscleGroup": "Chest",
+          "equipment": "Dumbbells / Bench",
+          "formTips": [
+            "Keep both feet planted and your upper back against the bench. (Đặt hai chân vững trên sàn và giữ lưng trên tựa ghế.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "rope-hammer-curl",
+          "name": "Rope Hammer Curl (Cuốn tay kiểu búa với dây thừng)",
+          "muscleGroup": "Arms",
+          "equipment": "Cable machine",
+          "formTips": [
+            "Keep your wrists straight as you curl the rope. (Giữ cổ tay thẳng khi kéo hai đầu dây lên.)"
+          ],
+          "sets": 2,
+          "repRange": "10-15",
+          "restSeconds": 60,
+          "targetRir": "2"
+        },
+        {
+          "id": "dead-bug",
+          "name": "Dead Bug (Bọ chết)",
+          "muscleGroup": "Abs",
+          "equipment": "Mat",
+          "formTips": [
+            "Move the opposite arm and leg while keeping your lower back steady. (Duỗi tay và chân đối diện trong khi giữ lưng dưới ổn định.)"
+          ],
+          "sets": 2,
+          "repRange": "6-10 per side",
+          "restSeconds": 45,
+          "targetRir": "2"
+        }
+      ]
+    },
+    {
+      "day": 11,
+      "name": "Rest (Nghỉ)",
+      "estimatedTime": "0 min",
+      "focus": [
+        "Rest"
+      ],
+      "exercises": []
+    },
+    {
+      "day": 12,
+      "name": "Full body · Squat and press (Toàn thân · Squat và đẩy ngực)",
+      "estimatedTime": "40-50 min",
+      "focus": [
+        "Legs",
+        "Chest",
+        "Back",
+        "Calves"
+      ],
+      "exercises": [
+        {
+          "id": "goblet-squat",
+          "name": "Goblet Squat (Squat ôm tạ trước ngực)",
+          "muscleGroup": "Quads / Glutes",
+          "equipment": "Dumbbells",
+          "formTips": [
+            "Keep the dumbbell close to your chest as you squat. (Giữ tạ sát ngực khi hạ người.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "dumbbell-bench-press",
+          "name": "Dumbbell Bench Press (Đẩy ngực nằm với tạ đơn)",
+          "muscleGroup": "Chest",
+          "equipment": "Dumbbells / Bench",
+          "formTips": [
+            "Plant your feet and lower the weights with control. (Đặt vững hai chân và hạ tạ có kiểm soát.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "cable-row",
+          "name": "Seated Cable Row (Ngồi kéo cáp)",
+          "muscleGroup": "Back",
+          "equipment": "Cable machine",
+          "formTips": [
+            "Keep your torso steady as you draw your elbows back. (Giữ thân người ổn định khi kéo khuỷu tay về sau.)"
+          ],
+          "sets": 3,
+          "repRange": "8-12",
+          "restSeconds": 120,
+          "targetRir": "2"
+        },
+        {
+          "id": "leg-press-calf-raise",
+          "name": "Leg-Press Calf Raise (Nhón bắp chân trên máy đạp đùi)",
+          "muscleGroup": "Calves",
+          "equipment": "Weight machine",
+          "formTips": [
+            "Keep your knees softly bent as your ankles move. (Giữ gối hơi chùng và chuyển động ở cổ chân.)"
+          ],
+          "sets": 2,
+          "repRange": "10-15",
+          "restSeconds": 75,
+          "targetRir": "2"
+        }
+      ]
+    },
+    {
+      "day": 13,
+      "name": "Rest (Nghỉ)",
+      "estimatedTime": "0 min",
+      "focus": [
+        "Rest"
+      ],
+      "exercises": []
+    },
+    {
+      "day": 14,
+      "name": "Rest (Nghỉ)",
+      "estimatedTime": "0 min",
+      "focus": [
+        "Rest"
+      ],
+      "exercises": []
+    }
+  ]
+}

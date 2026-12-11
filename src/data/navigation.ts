@@ -10,13 +10,10 @@ import {
   Timer,
   Utensils,
 } from 'lucide-react'
-import type { NavItem } from '../types/navigation'
+import type { NavItem, PageId } from '../types/navigation'
+import type { MessageKey } from '../i18n'
 
-/**
- * Four destinations plus the account tab. Today's Workout is the reason the
- * app exists, Progress is the glance back at it, Nutrition is what you read
- * after training, and everything else is a reference page reached from More.
- */
+/** Main tabs. The sidebar also links directly to the weekly plan and exercise library. */
 export const navigationItems: NavItem[] = [
   {
     id: 'today-workout',
@@ -68,3 +65,30 @@ export const moreNavigationItems: NavItem[] = [
     descriptionKey: 'nav.settingsDescription',
   },
 ]
+
+const trainingShortcuts = moreNavigationItems.filter(
+  (item) => item.id === 'weekly-plan' || item.id === 'exercise-library',
+)
+export const desktopNavigationItems = [
+  navigationItems[0],
+  ...trainingShortcuts,
+  ...navigationItems.slice(1),
+]
+
+export const pageLabels = new Map<PageId, MessageKey>([
+  ...[...navigationItems, ...moreNavigationItems].map(
+    (item) => [item.id, item.labelKey] as const,
+  ),
+  ['profile', 'nav.profile'],
+  ['privacy', 'privacy.title'],
+  ['disclaimer', 'disclaimer.title'],
+  ['pre-deploy-checklist', 'checklist.title'],
+])
+
+export function currentNavItem(page: PageId, item: PageId, menu: NavItem[]) {
+  if (page === item) return 'page'
+  if (item === 'more' && page !== 'profile' && !menu.some((entry) => entry.id === page)) {
+    return 'location'
+  }
+  return undefined
+}

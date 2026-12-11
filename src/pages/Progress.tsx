@@ -1,6 +1,7 @@
 import { Check, Flame, TrendingDown, TrendingUp, Trophy } from 'lucide-react'
 import { useMemo } from 'react'
 import { ExerciseTrendChart } from '../components/ExerciseTrendChart'
+import { WorkoutHistory } from '../components/WorkoutHistory'
 import { useT, type MessageKey } from '../i18n'
 import { getBodyCheckIns } from '../utils/bodyCheckInUtils'
 import {
@@ -41,7 +42,10 @@ export function Progress({ onNavigate }: ProgressProps) {
   const sessions = useMemo(() => getWorkoutSessions(), [])
   const checkIns = useMemo(() => getBodyCheckIns(), [])
 
-  const week = useMemo(() => getWeeklyCompletion(sessions), [sessions])
+  const week = useMemo(
+    () => getWeeklyCompletion(sessions, new Date(), { includeStandalone: true }),
+    [sessions],
+  )
   const weekSessions = useMemo(() => getThisWeekSessions(sessions), [sessions])
   const streak = useMemo(() => getCurrentWorkoutStreak(sessions), [sessions])
   const records = useMemo(() => getPersonalRecords(sessions), [sessions])
@@ -89,8 +93,6 @@ export function Progress({ onNavigate }: ProgressProps) {
 
         <ol className="week-strip">
           {week.map((day) => {
-            // The short weekday, and its first character as the initial the
-            // strip shows -- which is the right initial in any language.
             const label = t(`day.short.${day.dayIndex}` as MessageKey)
 
             return (
@@ -100,7 +102,7 @@ export function Progress({ onNavigate }: ProgressProps) {
                 }`}
                 key={day.dayIndex}
               >
-                <span>{label.charAt(0)}</span>
+                <span aria-hidden="true">{label}</span>
                 <i aria-hidden="true">
                   {day.completed > 0 ? <Check size={13} strokeWidth={3.2} /> : null}
                 </i>
@@ -114,6 +116,8 @@ export function Progress({ onNavigate }: ProgressProps) {
           })}
         </ol>
       </article>
+
+      <WorkoutHistory sessions={sessions} />
 
       <article className="progress-card progress-card--streak">
         <div>

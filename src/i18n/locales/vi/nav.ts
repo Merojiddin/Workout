@@ -20,7 +20,7 @@ export const navMessages = {
   'nav.guidedWorkoutsDescription':
     'Cardio, bụng, tư thế và giãn cơ theo đồng hồ.',
   'nav.weeklyPlan': 'Lịch tập tuần',
-  'nav.weeklyPlanDescription': 'Bảy ngày tập và nội dung của từng ngày.',
+  'nav.weeklyPlanDescription': 'Các ngày tập, bài tập và hướng dẫn trong giáo án của bạn.',
   'nav.exerciseLibrary': 'Thư viện bài tập',
   'nav.exerciseLibraryDescription': 'Hướng dẫn kỹ thuật, video mẫu và nhóm cơ.',
   'nav.weeklyReview': 'Tổng kết tuần',

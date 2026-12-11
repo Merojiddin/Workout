@@ -8,10 +8,10 @@ import {
   getProgramNutritionTargets,
 } from './activeWorkoutProgram'
 import {
-  getCustomWorkoutPlan,
   getUserProfileSettings,
   getWorkoutForDate,
 } from './settingsUtils'
+import { getScheduleDayLabel } from './workoutSchedule'
 import { safeGetJSON, safeSetJSON } from './storageUtils'
 
 export const REMINDER_SETTINGS_KEY = 'reminderSettings'
@@ -250,9 +250,8 @@ export function shouldSendUnfinishedWorkoutReminder(
   return elapsedMinutes >= safeSettings.unfinishedWorkoutDelayMinutes
 }
 
-export function getInAppReminders() {
+export function getInAppReminders(now = new Date()) {
   const settings = getReminderSettings()
-  const now = new Date()
   const today = toDateKey(now)
   const currentTime = toTimeKey(now)
   const weekKey = getWeekKey(now)
@@ -260,21 +259,22 @@ export function getInAppReminders() {
   const nutritionLogs = safeArray(getNutritionLogs())
   const bodyCheckIns = safeArray(getBodyCheckIns())
   const activeWorkoutSession = getActiveWorkoutSession()
-  const todayWorkout = getTodayWorkout(now)
   const reminders = []
 
   if (shouldSendWorkoutReminder(settings, now, workoutSessions)) {
-    reminders.push(
-      createReminderCandidate({
+    const program = getActiveWorkoutProgram()
+    const workout = getWorkoutForDate(now, program.days, program)
+    if (workout.exercises.length > 0) {
+      reminders.push(createReminderCandidate({
         type: 'workout',
         title: t('reminder.workout.title'),
         message: t('reminder.workout.message', {
-          day: todayWorkout.day,
-          name: todayWorkout.name,
+          day: getScheduleDayLabel(workout.day, program.cycleWeeks),
+          name: workout.name,
         }),
         logKey: `workout-${today}`,
-      }),
-    )
+      }))
+    }
   }
 
   if (shouldSendCreatineReminder(settings, now, nutritionLogs)) {
@@ -462,14 +462,6 @@ function normalizeReminderSettings(settings) {
       source.restTimerNotificationEnabled,
       defaultReminderSettings.restTimerNotificationEnabled,
     ),
-  }
-}
-
-function getTodayWorkout(date) {
-  try {
-    return getWorkoutForDate(date, getCustomWorkoutPlan())
-  } catch {
-    return { day: 1, name: 'Workout' }
   }
 }
 

@@ -1,4 +1,5 @@
-import { navigationItems } from '../data/navigation'
+import { currentNavItem, navigationItems } from '../data/navigation'
+import { PageLink } from './PageLink'
 import { useProfileIdentity } from '../hooks/useProfileIdentity'
 import { useT } from '../i18n'
 import { ProfileAvatar } from './ProfileAvatar'
@@ -20,26 +21,26 @@ export function BottomNav({ activePage, onNavigate }: BottomNavProps) {
         const Icon = item.icon
 
         return (
-          <button
-            aria-current={activePage === item.id ? 'page' : undefined}
+          <PageLink
+            aria-current={currentNavItem(activePage, item.id, navigationItems)}
             className="bottom-nav__button"
             key={item.id}
-            onClick={() => onNavigate(item.id)}
-            type="button"
+            onNavigate={onNavigate}
+            page={item.id}
           >
             <Icon size={18} strokeWidth={2.3} aria-hidden="true" />
             <span>{t(item.shortLabelKey ?? item.labelKey)}</span>
-          </button>
+          </PageLink>
         )
       })}
 
       {/* The account tab: photo and name, the way every other app puts it. */}
-      <button
+      <PageLink
         aria-current={activePage === 'profile' ? 'page' : undefined}
         aria-label={t('nav.openProfile', { name: name || profileLabel })}
         className="bottom-nav__button bottom-nav__button--profile"
-        onClick={() => onNavigate('profile')}
-        type="button"
+        onNavigate={onNavigate}
+        page="profile"
       >
         <ProfileAvatar
           avatarDataUrl={avatarDataUrl}
@@ -48,7 +49,7 @@ export function BottomNav({ activePage, onNavigate }: BottomNavProps) {
           size={20}
         />
         <span>{firstName || profileLabel}</span>
-      </button>
+      </PageLink>
     </nav>
   )
 }

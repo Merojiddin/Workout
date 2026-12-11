@@ -20,7 +20,7 @@ export const navMessages = {
   'nav.guidedWorkoutsDescription':
     'Timed cardio, abs, posture and stretching sessions.',
   'nav.weeklyPlan': 'Weekly Plan',
-  'nav.weeklyPlanDescription': 'The seven training days and what each one covers.',
+  'nav.weeklyPlanDescription': 'Training days, exercises and guidance for your plan.',
   'nav.exerciseLibrary': 'Exercise Library',
   'nav.exerciseLibraryDescription': 'Form guides, demo videos and muscle groups.',
   'nav.weeklyReview': 'Weekly Review',

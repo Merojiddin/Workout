@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react'
+import { useEffect, useLayoutEffect, useRef, type PropsWithChildren } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { BottomNav } from './BottomNav'
 import { LanguageToggle } from './LanguageToggle'
@@ -7,6 +7,7 @@ import { OfflineBanner } from './OfflineBanner'
 import { ReloadAppButton } from './ReloadAppButton'
 import { Sidebar } from './Sidebar'
 import { useT } from '../i18n'
+import { pageLabels } from '../data/navigation'
 import type { PageId } from '../types/navigation'
 
 interface LayoutProps extends PropsWithChildren {
@@ -28,11 +29,26 @@ export function Layout({
   syncTone,
 }: LayoutProps) {
   const t = useT()
+  const mainRef = useRef<HTMLElement>(null)
+  const previousPage = useRef(activePage)
+
+  useLayoutEffect(() => {
+    if (previousPage.current === activePage) return
+    previousPage.current = activePage
+    window.scrollTo(0, 0)
+    mainRef.current?.focus({ preventScroll: true })
+  }, [activePage])
+
+  const pageLabel = t(pageLabels.get(activePage) ?? 'nav.todayWorkout')
+  useEffect(() => {
+    document.title = `${pageLabel} · ${t('brand.name')}`
+    return () => { document.title = t('brand.name') }
+  }, [pageLabel, t])
 
   return (
     <div className={`app-shell app-shell--${activePage}`}>
       <Sidebar activePage={activePage} onNavigate={onNavigate} />
-      <main className="app-main">
+      <main aria-label={pageLabel} className="app-main" ref={mainRef} tabIndex={-1}>
         <OfflineBanner syncMessage={syncMessage} syncTone={syncTone} />
         {/* Local/cloud storage mode used to sit here as a permanent pill. It is
             status, not an action, so it now lives in Settings > Cloud Sync. */}

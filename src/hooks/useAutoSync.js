@@ -4,9 +4,8 @@ import { syncPendingQueue } from '../services/syncService'
 import { getPendingSyncCount } from '../utils/offlineSyncQueue'
 import { useOnlineStatus } from './useOnlineStatus'
 
-export function useAutoSync(user, options = {}) {
+export function useAutoSync(user) {
   const { isOnline } = useOnlineStatus()
-  const onSynced = options.onSynced
   const userId = user?.id ?? ''
   const [syncMessage, setSyncMessage] = useState(null)
   const [syncTone, setSyncTone] = useState('info')
@@ -30,14 +29,13 @@ export function useAutoSync(user, options = {}) {
         const ordinaryChanges = result.synced - (result.selectionSynced ?? 0)
         if (ordinaryChanges > 0 && result.failed === 0) {
           setSyncTone('success')
-          setSyncMessage(`${ordinaryChanges} offline changes synced.`)
+          setSyncMessage(t('sync.changesSynced', { count: ordinaryChanges }))
         } else if (result.failed > 0) {
           setSyncTone('warn')
           setSyncMessage(t('sync.someFailed'))
         }
-        // Selecting a plan already refreshed its preview locally. Remounting
-        // pages after its upload could interrupt a workout started meanwhile.
-        if (ordinaryChanges > 0 && typeof onSynced === 'function') onSynced(result)
+        // Queue uploads acknowledge data already saved locally. Keep the current
+        // page mounted so a reconnect cannot interrupt a timer or erase a draft.
       } catch {
         if (active) {
           setSyncTone('warn')
@@ -71,7 +69,7 @@ export function useAutoSync(user, options = {}) {
       window.clearTimeout(timer)
       window.removeEventListener('offline-sync-queue-changed', onQueueChanged)
     }
-  }, [isOnline, onSynced, user, userId])
+  }, [isOnline, user, userId])
 
   useEffect(() => {
     if (!syncMessage) return undefined

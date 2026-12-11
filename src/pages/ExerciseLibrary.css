@@ -1,0 +1,14 @@
+.exercise-library-page .progress-hero {
+  display: block;
+}
+
+.exercise-library-page .exercise-search:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+@media (min-width: 360px) and (max-width: 1219px) {
+  .exercise-library-page .exercise-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

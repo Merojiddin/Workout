@@ -5,25 +5,27 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useReducer,
   useState,
 } from 'react'
 import './App.css'
+import type { Session } from '@supabase/supabase-js'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { GlobalErrorToast } from './components/GlobalErrorToast'
 import { Layout } from './components/Layout'
 import { LazyPageBoundary } from './components/LazyPageBoundary'
 import { LoadingState } from './components/LoadingState'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { SignOutButton } from './components/SignOutButton'
 import { useAuth } from './context/AuthContext'
+import { usePageNavigation } from './hooks/usePageNavigation'
 import { useAutoSync } from './hooks/useAutoSync'
+import { useT } from './i18n'
 import { More } from './pages/More'
 import { Nutrition } from './pages/Nutrition'
 import { ProfileSetup } from './pages/ProfileSetup'
 import { ProgramSetup } from './pages/ProgramSetup'
 import { TodayWorkout } from './pages/TodayWorkout'
-import { syncCloudToLocal } from './services/syncService'
-import type { PageId } from './types/navigation'
+import { invalidateCloudDownloads, syncCloudToLocal, syncProgramDocumentsToLocal } from './services/syncService'
 import { hasActiveWorkoutProgram } from './utils/activeWorkoutProgram'
 import {
   hasCompletedProfileOnboarding,
@@ -70,85 +72,40 @@ const PreDeployChecklist = lazy(() =>
   })),
 )
 
-const HOME_PAGE: PageId = 'today-workout'
-
-interface NavigationState {
-  activePage: PageId
-  history: PageId[]
-}
-
-type NavigationAction =
-  | { type: 'navigate'; page: PageId }
-  | { type: 'back' }
-  | { type: 'reset'; page: PageId }
-
-const initialNavigationState: NavigationState = {
-  activePage: HOME_PAGE,
-  history: [],
-}
-
-function navigationReducer(
-  state: NavigationState,
-  action: NavigationAction,
-): NavigationState {
-  switch (action.type) {
-    case 'navigate':
-      if (action.page === state.activePage) {
-        return state
-      }
-
-      return {
-        activePage: action.page,
-        history: [...state.history, state.activePage],
-      }
-    case 'back': {
-      const previousPage = state.history[state.history.length - 1]
-      if (!previousPage) {
-        return state
-      }
-
-      return {
-        activePage: previousPage,
-        history: state.history.slice(0, -1),
-      }
-    }
-    case 'reset':
-      return {
-        activePage: action.page,
-        history: [],
-      }
-  }
-}
-
 function App() {
+  const { user } = useAuth()
   return (
     <>
       <GlobalErrorToast />
       <ProtectedRoute>
-        <AuthedApp />
+        <AuthedApp key={user?.id ?? 'local'} />
       </ProtectedRoute>
     </>
   )
 }
 
 function AuthedApp() {
-  const { user } = useAuth()
+  const { user, session } = useAuth()
   const userId = user?.id ?? null
-  const [navigation, dispatchNavigation] = useReducer(
-    navigationReducer,
-    initialNavigationState,
-  )
-  const { activePage } = navigation
+  const sessionConfirmed = Boolean(userId && (session as Session | null)?.user.id === userId)
+  const t = useT()
+  const [cachedProgramAtStart] = useState(hasActiveWorkoutProgram)
+  const [programCheck, setProgramCheck] = useState<'checking' | 'ready' | 'failed' | 'cleared'>('checking')
+  const [checkAttempt, setCheckAttempt] = useState(0)
+  const retryProgramCheck = useCallback(() => {
+    setProgramCheck('checking')
+    setCheckAttempt((attempt) => attempt + 1)
+  }, [])
+  const { activePage, canGoBack, navigate, back, goHome } = usePageNavigation()
   // Bumped after cloud->local hydration so pages re-read the refreshed mirror.
   const [dataVersion, setDataVersion] = useState(0)
-  // No program ships with the app and none is inherited from another account,
-  // so an account with nothing installed has no workout to show. Re-read on
+  // Accounts choose a program during setup. Re-read on
   // every dataVersion bump: a cloud pull can deliver the program this account
   // installed on another device.
   const hasProgram = useMemo(
     () => hasActiveWorkoutProgram(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [userId, dataVersion],
+    [userId, dataVersion, programCheck],
   )
   // The profile ships empty, so a new account is offered one step to fill in
   // the few measurements the progress screens use. Asked once and skippable;
@@ -158,68 +115,86 @@ function AuthedApp() {
   const needsProfileSetup = useMemo(
     () => !hasCompletedProfileOnboarding(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [userId, dataVersion, profileAsked],
+    [userId, dataVersion, profileAsked, programCheck],
   )
-  const handleNavigate = useCallback((page: PageId) => {
-    dispatchNavigation({ type: 'navigate', page })
-  }, [])
-  const handleBack = useCallback(() => {
-    dispatchNavigation({ type: 'back' })
-  }, [])
-  const handlePendingSynced = useCallback(() => {
-    setDataVersion((version) => version + 1)
-  }, [])
   // Clearing local data removes the installed program, so the program gate has
   // to be re-asked and the pages re-mounted -- otherwise the app keeps showing
   // the profile and plan that were just deleted, with no route back to setup.
   const handleDataCleared = useCallback(() => {
     setDataVersion((version) => version + 1)
-    dispatchNavigation({ type: 'reset', page: HOME_PAGE })
+    goHome()
     notifyUserProfileSettingsChanged()
     setProfileAsked(false)
-  }, [])
-  const autoSync = useAutoSync(user, { onSynced: handlePendingSynced })
+    if (userId) {
+      invalidateCloudDownloads({ id: userId })
+      setProgramCheck('cleared')
+    }
+  }, [goHome, userId])
+  const autoSync = useAutoSync(user)
 
-  // On login (cloud mode) pull the user's cloud data into the local mirror so
-  // the existing pages display it. Non-destructive: only overwrites keys that
-  // have cloud rows, and backs up local values first (see syncService).
   useEffect(() => {
-    if (!userId) {
+    if (!userId) return
+    // A remembered offline identity can open its local plan. Only an
+    // authenticated session can establish that the cloud catalog is empty.
+    if (!sessionConfirmed) {
+      setProgramCheck('failed')
       return
     }
-
     let active = true
-    syncCloudToLocal(user)
-      .catch(() => undefined)
-      .finally(() => {
-        if (active) {
-          setDataVersion((version) => version + 1)
-          // The nav lives outside the re-keyed page tree, so tell it the
-          // profile mirror it read at mount may have just been replaced.
-          notifyUserProfileSettingsChanged()
-        }
-      })
-
-    return () => {
-      active = false
+    const report = (checked: boolean) => {
+      if (active) setProgramCheck((previous) => previous === 'cleared' ? previous : checked ? 'ready' : 'failed')
     }
+    syncCloudToLocal(user, { onProgramsChecked: report }).then((summary) => {
+      if (!active) return
+      // The program check has already released first-run setup. Refresh the
+      // other screens if a subsequent download supplied data for them.
+      if (summary.workoutSessions || summary.bodyCheckIns || summary.nutritionLogs ||
+          summary.customLibrary || summary.guidedWorkouts ||
+          (cachedProgramAtStart && (summary.customPlan || summary.userPrograms || summary.settings))) {
+        setDataVersion((version) => version + 1)
+        notifyUserProfileSettingsChanged()
+      }
+    }).catch(() => report(false))
+    return () => { active = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId])
+  }, [userId, sessionConfirmed, cachedProgramAtStart])
+
+  useEffect(() => {
+    if (!checkAttempt || !userId) return
+    if (!sessionConfirmed) {
+      setProgramCheck('failed')
+      return
+    }
+    let active = true
+    syncProgramDocumentsToLocal(user).then((result) => {
+      if (active) setProgramCheck(result.checked ? 'ready' : 'failed')
+    }).catch(() => {
+      if (active) setProgramCheck('failed')
+    })
+    return () => { active = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkAttempt, userId, sessionConfirmed])
+
+  useEffect(() => {
+    if (programCheck !== 'failed' || (cachedProgramAtStart && hasProgram)) return
+    window.addEventListener('online', retryProgramCheck)
+    return () => window.removeEventListener('online', retryProgramCheck)
+  }, [programCheck, cachedProgramAtStart, hasProgram, retryProgramCheck])
 
   function renderPage() {
     switch (activePage) {
       case 'progress':
-        return <Progress onNavigate={handleNavigate} />
+        return <Progress onNavigate={navigate} />
       case 'profile':
-        return <Profile onNavigate={handleNavigate} />
+        return <Profile onNavigate={navigate} />
       case 'nutrition':
         return <Nutrition />
       case 'more':
-        return <More onNavigate={handleNavigate} />
+        return <More onNavigate={navigate} />
       case 'guided-workouts':
         return <GuidedWorkouts />
       case 'weekly-plan':
-        return <WeeklyPlan onNavigate={handleNavigate} />
+        return <WeeklyPlan onNavigate={navigate} />
       case 'body-check-in':
         return <BodyCheckIn />
       case 'exercise-library':
@@ -228,7 +203,7 @@ function AuthedApp() {
         return <WeeklyReview />
       case 'settings':
         return (
-          <Settings onDataCleared={handleDataCleared} onNavigate={handleNavigate} />
+          <Settings onDataCleared={handleDataCleared} onNavigate={navigate} />
         )
       case 'privacy':
         return <Privacy />
@@ -238,19 +213,34 @@ function AuthedApp() {
         return <PreDeployChecklist />
       case 'today-workout':
       default:
-        return <TodayWorkout onNavigate={handleNavigate} />
+        return <TodayWorkout onNavigate={navigate} />
     }
+  }
+
+  if (userId && (!cachedProgramAtStart || !hasProgram) && programCheck !== 'ready') {
+    return (
+      <main className="auth-page">
+        <div className="auth-card">
+          {programCheck === 'checking' ? <LoadingState label={t('sync.checkingPlan')} /> : (
+            <>
+              <p role="status">{t(programCheck === 'cleared' ? 'sync.planMirrorCleared' : 'sync.checkPlanFailed')}</p>
+              <button className="workout-primary-button" type="button" onClick={retryProgramCheck}>
+                {t(programCheck === 'cleared' ? 'sync.loadAccountPlans' : 'action.retry')}
+              </button>
+            </>
+          )}
+          <SignOutButton />
+        </div>
+      </main>
+    )
   }
 
   if (!hasProgram) {
     return (
-      <ErrorBoundary
-        onGoHome={() => dispatchNavigation({ type: 'reset', page: HOME_PAGE })}
-      >
+      <ErrorBoundary onGoHome={goHome}>
         <ProgramSetup
           key={userId ?? 'local'}
           onInstalled={() => {
-            dispatchNavigation({ type: 'reset', page: HOME_PAGE })
             setDataVersion((version) => version + 1)
           }}
         />
@@ -260,9 +250,7 @@ function AuthedApp() {
 
   if (needsProfileSetup) {
     return (
-      <ErrorBoundary
-        onGoHome={() => dispatchNavigation({ type: 'reset', page: HOME_PAGE })}
-      >
+      <ErrorBoundary onGoHome={goHome}>
         <ProfileSetup
           key={userId ?? 'local'}
           onDone={() => {
@@ -277,14 +265,12 @@ function AuthedApp() {
   }
 
   return (
-    <ErrorBoundary
-      onGoHome={() => dispatchNavigation({ type: 'reset', page: HOME_PAGE })}
-    >
+    <ErrorBoundary onGoHome={goHome}>
       <Layout
         activePage={activePage}
-        canGoBack={navigation.history.length > 0}
-        onBack={handleBack}
-        onNavigate={handleNavigate}
+        canGoBack={canGoBack}
+        onBack={back}
+        onNavigate={navigate}
         syncMessage={autoSync.syncMessage}
         syncTone={autoSync.syncTone}
       >

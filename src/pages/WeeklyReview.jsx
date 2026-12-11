@@ -18,6 +18,7 @@ import { addDemoCheckIns, getBodyCheckIns } from '../utils/bodyCheckInUtils'
 import { addDemoNutritionLogs, getNutritionLogs } from '../utils/nutritionUtils'
 import { addDemoSessions, getWorkoutSessions } from '../utils/progressUtils'
 import { getEffectiveExerciseLibrary } from '../utils/settingsUtils'
+import { getScheduledWeekDays } from '../utils/workoutSchedule'
 import {
   getActiveWorkoutProgram,
   getProgramBenchmarkExercises,
@@ -47,7 +48,7 @@ export function WeeklyReview() {
   const [checkIns, setCheckIns] = useState(() => getBodyCheckIns())
   const [nutritionLogs, setNutritionLogs] = useState(() => getNutritionLogs())
   const activeProgram = useMemo(() => getActiveWorkoutProgram(), [])
-  const activePlan = activeProgram.days
+  const activePlan = getScheduledWeekDays(activeProgram)
   const effectiveExerciseLibrary = useMemo(
     () => getEffectiveExerciseLibrary(),
     [],
@@ -311,8 +312,11 @@ function buildReview(
   benchmarkExercises,
   effectiveExerciseLibrary,
 ) {
-  const activePlan = activeProgram.days
   const week = getWeekRange(selectedDate)
+  const activePlan = getScheduledWeekDays(activeProgram, week.start)
+  const nextAnchor = new Date(week.start)
+  nextAnchor.setDate(nextAnchor.getDate() + 7)
+  const nextPlan = getScheduledWeekDays(activeProgram, nextAnchor)
   const previousAnchor = new Date(week.start)
   previousAnchor.setDate(week.start.getDate() - 7)
   const previousWeek = getWeekRange(previousAnchor)
@@ -324,9 +328,10 @@ function buildReview(
   )
   const weekNutrition = getNutritionForWeek(nutritionLogs, week.start, week.end)
   const weekCheckIns = getCheckInsForWeek(checkIns, week.start, week.end)
-  const workoutSummary = getWorkoutCompletionSummary(weekSessions, activeProgram)
+  const workoutSummary = getWorkoutCompletionSummary(weekSessions, activeProgram, week.start)
   const muscleVolume = getMuscleVolumeSummary(weekSessions, activeProgram, {
     library: effectiveExerciseLibrary,
+    weekStart: week.start,
   })
   const strengthComparison = getStrengthComparison(
     weekSessions,
@@ -365,7 +370,7 @@ function buildReview(
     muscleVolume,
     strengthComparison,
     progressionSuggestions,
-    activeProgram,
+    activeProgram: { ...activeProgram, days: nextPlan },
   })
   const warnings = generateWarnings({
     workoutSummary,
@@ -374,7 +379,7 @@ function buildReview(
     muscleVolume,
     strengthComparison,
     weekSessions,
-    activeProgram,
+    activeProgram: { ...activeProgram, days: activePlan },
   })
 
   return {

@@ -1,9 +1,10 @@
 # Multi-user setup (3 accounts)
 
-The app currently runs in **local mode**: `.env.local` has no Supabase values,
-so `isSupabaseConfigured` is false, `ProtectedRoute` skips the login screen
-entirely, and all data lives in this browser only. Everything below turns on
-real accounts.
+The normal app shows sign-in when both public Supabase settings are present.
+Without them it runs in **local mode**, skips the login screen and saves workouts
+in this browser. The verification preview also deliberately skips sign-in.
+Use `npm run dev` to test accounts. Login and registration require a reachable
+Supabase project.
 
 ## 1. Supabase project
 
@@ -39,8 +40,10 @@ rather not have open sign-ups, create the three users in **Supabase →
 Authentication → Users** and turn off public sign-ups in
 **Authentication → Providers → Email**.
 
-Consider turning **Confirm email** off for a private three-person app, or the
-first sign-in waits on a confirmation email.
+The hosted Workout OS project in Fitness Club uses immediate email/password
+signup. Registration starts a session without verifying ownership of the email
+address. Accounts from the previous project must register again. Each new
+account receives a new user ID and an empty cloud library.
 
 ## How accounts stay separated
 
@@ -54,8 +57,8 @@ Two consequences worth knowing:
 
 - **Nothing is ever adopted across accounts.** No data is migrated into a new
   namespace, so an account only ever sees what it created itself. A new account
-  starts completely empty - including its workout program, which it must upload
-  before the app will show a workout.
+  starts with an empty plan library and chooses a starter or imports a program
+  before the app shows a workout.
 - **Signing out does not delete anything.** The data stays under that user's
   namespace and comes back when they sign in again.
 
@@ -64,11 +67,9 @@ device is still the smoother experience.
 
 ## Workout programs are per account
 
-No program ships with the app. On first sign-in an account lands on **Add your
-workout program** and must upload a program `.json` file (or paste the JSON);
-it is saved under that account's own namespace and synced to that account's
-cloud row only. One person's program is never visible or installable by
-another.
+On first sign-in an account can choose the optional starter workout or import a
+program from a JSON file or pasted text. The selected program is saved under
+that account's own namespace and synced to its cloud row.
 
 The exercise **library** is the exception and is shared by everyone: it is
 bundled with the app, and uploaded programs are validated against it.
@@ -83,3 +84,7 @@ Opening the emailed reset link signs the user in with a temporary recovery
 session, and the app then shows the "Choose a new password" screen before
 letting them back into the app. For this to work, add your deployed URL under
 **Supabase → Authentication → URL Configuration → Redirect URLs**.
+
+Supabase's default sender delivers only to addresses in the project's
+organization team. Password resets for other users require a custom SMTP
+sender. [Supabase email delivery](https://supabase.com/docs/guides/auth/auth-smtp)

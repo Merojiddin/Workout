@@ -125,7 +125,12 @@ export const programMessages = {
   'paste.open': 'Thêm một giáo án',
   'paste.close': 'Đóng bảng nhập',
   'paste.hint':
-    'Hãy tải giáo án của bạn lên dưới dạng tệp .json. Nếu giáo án đang ở dạng văn bản thuần, hãy sao chép lời nhắc bên dưới vào ChatGPT (hoặc bất kỳ AI chat nào) kèm giáo án của bạn, rồi tải lên hoặc dán đoạn JSON nhận được.',
+    'Tải tệp giáo án lên hoặc sao chép lời nhắc để AI tạo mới hay điều chỉnh giáo án của bạn. Dán JSON mà AI trả về vào ô bên dưới.',
+  'paste.promptSchedule': 'Lịch tập cho lời nhắc AI',
+  'paste.alternateWeeks': 'Luân phiên tuần A và tuần B',
+  'paste.repeatWeek': 'Lặp lại một tuần',
+  'paste.cycleHint': 'Tuần bạn chọn dùng giáo án lần đầu là tuần A. Lịch chuyển tuần vào mỗi thứ Hai.',
+  'paste.gymSample': 'Tải giáo án mẫu hai tuần cho phòng gym',
   'paste.destination': 'Địa điểm tập',
   'paste.destinationHint': 'Thêm giáo án vào danh sách tại nhà, phòng gym hoặc cả hai.',
   'paste.location.home': 'Tại nhà',

@@ -6,6 +6,12 @@
  * Only the labels the app puts around them are translated here.
  */
 export const planMessages = {
+  'plan.weekA': 'Tuần A',
+  'plan.weekB': 'Tuần B',
+  'plan.cycleDay': '{week} · {weekday}',
+  'plan.alternating': 'Chu kỳ hai tuần',
+  'plan.previewWeek': 'Chọn tuần để xem',
+  'plan.currentCycleWeek': '{week} (tuần này)',
   'plan.eyebrow': 'Lịch tập tuần',
   'plan.splitTag': 'Lịch tập chia {days} ngày',
   'plan.versionTag': 'Phiên bản {version}',

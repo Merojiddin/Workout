@@ -121,7 +121,12 @@ export const programMessages = {
   'paste.open': 'Add a workout program',
   'paste.close': 'Close import panel',
   'paste.hint':
-    'Upload your program as a .json file. If you have your plan as plain text, copy the prompt below into ChatGPT (or any AI chat) along with your plan, then upload or paste the JSON it returns.',
+    'Upload a program file, or copy the AI prompt to create or adapt a plan. Paste the JSON your AI chat returns below.',
+  'paste.promptSchedule': 'Schedule for AI prompt',
+  'paste.alternateWeeks': 'Alternate Week A and Week B',
+  'paste.repeatWeek': 'Repeat one week',
+  'paste.cycleHint': 'Week A starts the week you first select the plan. The weeks switch every Monday.',
+  'paste.gymSample': 'Download a sample two-week gym plan',
   'paste.destination': 'Available for',
   'paste.destinationHint': 'Add this plan to Home, Gym, or both lists.',
   'paste.location.home': 'Home',

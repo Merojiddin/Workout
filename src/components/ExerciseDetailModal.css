@@ -1,0 +1,20 @@
+.exercise-detail-backdrop {
+  border: 0;
+  box-sizing: border-box;
+  color: var(--text);
+  height: 100%;
+  margin: 0;
+  max-height: none;
+  max-width: none;
+  overscroll-behavior: contain;
+  width: 100%;
+}
+
+.exercise-detail-backdrop:not([open]) {
+  display: none;
+}
+
+.exercise-detail-backdrop .detail-tab:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}

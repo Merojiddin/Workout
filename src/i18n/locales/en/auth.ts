@@ -2,8 +2,11 @@
 export const authMessages = {
   'auth.loadingSession': 'Loading your session...',
 
+  'auth.serviceUnavailable': 'We couldn’t reach the account service. Check your connection and try again.',
   'auth.email': 'Email',
   'auth.password': 'Password',
+  'auth.show': 'Show',
+  'auth.hide': 'Hide',
   'auth.name': 'Name',
   'auth.confirmPassword': 'Confirm password',
   'auth.newPassword': 'New password',

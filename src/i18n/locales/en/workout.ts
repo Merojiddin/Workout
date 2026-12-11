@@ -24,7 +24,7 @@ export const workoutMessages = {
   'workout.choosePlan': 'Choose a plan',
   'workout.addPlan': 'Add plan',
   'workout.closeAddPlan': 'Close',
-  'workout.planLibraryHint': 'Choose a saved plan or add another. Each location remembers your choice.',
+  'workout.planLibraryHint': 'Home and Gym each remember your plan.',
   'workout.noPlanForLocation': 'Choose a {location} plan above, or add one to get started.',
   'workout.finishBeforeSwitch': 'Finish or discard your paused workout before switching plans.',
   'workout.planSwitchFailed': 'Could not switch plans. Your current plan is still saved. Please try again.',
@@ -42,6 +42,7 @@ export const workoutMessages = {
   'workout.stepSeconds': { one: '{count} sec', other: '{count} sec' },
 
   'workout.emptyDay': 'This day has no exercises yet.',
+  'workout.scheduledRest': 'Your plan leaves this day free for recovery.',
   'workout.viewWeeklyPlan': 'View weekly plan',
   'workout.emptySession': 'This workout has no exercises to work through.',
 
@@ -81,8 +82,8 @@ export const workoutMessages = {
   'live.end': 'End workout',
   'live.finish': 'Finish',
   'live.finishWorkout': 'Finish workout',
-  'live.nextExercise': 'Next exercise',
-  'live.nextSet': 'Next set',
+  'live.completeSet': 'Complete set',
+  'live.saveSet': 'Save set',
   'live.backOneSet': 'Go back one set',
   'live.skipAria': 'Skip to the next exercise',
   'live.skip': 'Skip',

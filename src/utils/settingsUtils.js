@@ -1,4 +1,5 @@
 import { t } from '../i18n/t'
+import { getCycleWeek } from './workoutSchedule'
 import { BODY_CHECK_INS_KEY } from '../data/bodyCheckIns'
 import {
   difficultyOptions,
@@ -216,7 +217,7 @@ export function hasCompletedProfileOnboarding() {
 
 /** Records that the profile step was answered, whether filled in or skipped. */
 export function markProfileOnboardingCompleted() {
-  safeSetJSON(PROFILE_ONBOARDING_KEY, true)
+  return safeSetJSON(PROFILE_ONBOARDING_KEY, true)
 }
 
 export function resetUserProfileSettings() {
@@ -591,7 +592,7 @@ export function clearAllData() {
   notifyUserProfileSettingsChanged()
 }
 
-export function getWorkoutForDate(date = new Date(), plan = getCustomWorkoutPlan()) {
+export function getWorkoutForDate(date = new Date(), plan = getCustomWorkoutPlan(), schedule = {}) {
   const safePlan = normalizeWorkoutPlan(plan)
   const dayOfWeek = date.getDay()
   const mondayBasedIndex = dayOfWeek === 0 ? 6 : dayOfWeek - 1
@@ -599,13 +600,14 @@ export function getWorkoutForDate(date = new Date(), plan = getCustomWorkoutPlan
   // Match on the declared day number first. Array position only agrees with it
   // when a plan has exactly seven days in order, which is not guaranteed for
   // pasted programs, so position is the fallback rather than the rule.
-  const targetDayNumber = mondayBasedIndex + 1
+  const targetDayNumber = (getCycleWeek(schedule, date) - 1) * 7 + mondayBasedIndex + 1
   const byDayNumber = safePlan.find((day) => day?.day === targetDayNumber)
   if (byDayNumber) {
     return byDayNumber
   }
 
   // Shorter cycles (a 3- or 4-day split) repeat across the week.
+  if (schedule.cycleWeeks === 2) return { ...clone(emptyDefaultDay), day: targetDayNumber }
   if (safePlan.length > 0) {
     return safePlan[mondayBasedIndex % safePlan.length]
   }

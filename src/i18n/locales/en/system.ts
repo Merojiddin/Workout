@@ -51,7 +51,7 @@ export const systemMessages = {
 
   'reminder.workout.title': 'Workout Reminder',
   'reminder.workout.message':
-    "Today's workout is Day {day} - {name}. Start when ready.",
+    "{day} · {name}. Start when ready.",
   'reminder.creatine.title': 'Creatine Reminder',
   'reminder.creatine.message':
     'Creatine monohydrate not logged today. Take 3-5 g if you have not taken it.',

@@ -1,17 +1,21 @@
-import { Library, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ExerciseCard } from '../components/ExerciseCard'
-import { getExerciseCopy } from '../i18n/exercises'
 import { ExerciseDetailModal } from '../components/ExerciseDetailModal'
-import { ExerciseFilters, type MediaFilter } from '../components/ExerciseFilters'
+import { ExerciseFilters, type EquipmentFilter, type MediaFilter } from '../components/ExerciseFilters'
 import {
   type Difficulty,
-  type EquipmentTag,
   type ExerciseCategory,
   type LibraryExercise,
 } from '../data/exerciseLibrary'
 import { useLanguage } from '../i18n'
+import {
+  buildExerciseSearchIndex,
+  needsNoEquipment,
+  searchLibraryExercises,
+} from '../utils/exerciseLibrarySearch'
 import { getExerciseVideo } from '../utils/mediaUtils'
+import './ExerciseLibrary.css'
 import {
   getCustomExerciseLibraryOverrides,
   getEffectiveExerciseLibrary,
@@ -19,11 +23,10 @@ import {
 } from '../utils/settingsUtils'
 
 type CategoryFilter = ExerciseCategory | 'All'
-type EquipmentFilter = EquipmentTag | 'All'
 type DifficultyFilter = Difficulty | 'All'
 
 export function ExerciseLibrary() {
-  const { language, t } = useLanguage()
+  const { t } = useLanguage()
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('All')
   const [selectedEquipment, setSelectedEquipment] =
@@ -65,10 +68,9 @@ export function ExerciseLibrary() {
     selectedDifficulty !== 'All' ||
     selectedMedia !== 'All'
 
+  const searchIndex = useMemo(() => buildExerciseSearchIndex(library), [library])
   const filteredExercises = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase()
-
-    return library.filter((exercise) => {
+    return searchLibraryExercises(searchIndex, searchTerm).filter((exercise) => {
       const matchesCategory =
         selectedCategory === 'All' ||
         exercise.category === selectedCategory ||
@@ -76,7 +78,9 @@ export function ExerciseLibrary() {
 
       const matchesEquipment =
         selectedEquipment === 'All' ||
-        exercise.equipment.includes(selectedEquipment)
+        (selectedEquipment === 'No equipment'
+          ? needsNoEquipment(exercise)
+          : exercise.equipment.includes(selectedEquipment))
 
       const matchesDifficulty =
         selectedDifficulty === 'All' ||
@@ -87,41 +91,13 @@ export function ExerciseLibrary() {
         (selectedMedia === 'Has video' && getExerciseVideo(exercise) !== '') ||
         (selectedMedia === 'Has image' &&
           typeof exercise.imageUrl === 'string' &&
-          exercise.imageUrl.trim() !== '')
+          exercise.imageUrl.trim() !== '' &&
+          !exercise.imageUrl.trim().startsWith('/exercise-placeholders/'))
 
-      // Searched against both languages: someone reading the app in
-      // Vietnamese may still know a movement by its English name, and the
-      // reverse is true for anyone who learned it here.
-      const translated = getExerciseCopy(exercise, language)
-      const matchesSearch =
-        query === '' ||
-        [
-          exercise.name,
-          exercise.category,
-          exercise.formCue,
-          ...exercise.primaryMuscles,
-          ...exercise.secondaryMuscles,
-          ...exercise.equipment,
-          translated.name,
-          translated.formCue,
-          ...translated.primaryMuscles,
-          ...translated.secondaryMuscles,
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(query)
-
-      return (
-        matchesCategory &&
-        matchesEquipment &&
-        matchesDifficulty &&
-        matchesMedia &&
-        matchesSearch
-      )
+      return matchesCategory && matchesEquipment && matchesDifficulty && matchesMedia
     })
   }, [
-    language,
-    library,
+    searchIndex,
     searchTerm,
     selectedCategory,
     selectedEquipment,
@@ -141,14 +117,8 @@ export function ExerciseLibrary() {
     <section className="exercise-library-page">
       <header className="progress-hero">
         <div>
-          <p className="eyebrow">{t('library.eyebrow')}</p>
           <h1>{t('library.title')}</h1>
           <p>{t('library.subtitle')}</p>
-        </div>
-        <div className="hero-target">
-          <Library size={22} strokeWidth={2.4} aria-hidden="true" />
-          <span>{t('library.countLabel')}</span>
-          <strong>{t('library.countValue', { count: library.length })}</strong>
         </div>
       </header>
 
@@ -166,7 +136,7 @@ export function ExerciseLibrary() {
       />
 
       <div className="exercise-results-row">
-        <p className="exercise-results-count">
+        <p className="exercise-results-count" role="status" aria-atomic="true">
           {t('library.resultCount', { count: filteredExercises.length })}
         </p>
         {filtersActive ? (

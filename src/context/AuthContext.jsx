@@ -7,9 +7,11 @@ import {
   useRef,
   useState,
 } from 'react'
-import { isSupabaseConfigured, supabase } from '../lib/supabaseClient'
+import { authStorageKey, isSupabaseConfigured, supabase } from '../lib/supabaseClient'
+import { isAuthServiceUnavailable } from '../utils/authErrors'
 import { setStorageNamespace } from '../utils/storageUtils'
 import {
+  LAST_SIGNED_IN_USER_KEY,
   forgetSignedInUser,
   readLastSignedInUser,
   rememberSignedInUser,
@@ -42,18 +44,19 @@ const notConfigured = {
 }
 
 export function AuthProvider({ children }) {
-  // Seeded from the last verified sign-in so a returning device renders its
-  // own data immediately instead of waiting on - or being locked out by - a
-  // token refresh that needs the network. Supabase still has the authoritative
-  // session; this only decides what to show while that answer is outstanding.
-  const [restoredUser] = useState(() =>
-    isSupabaseConfigured ? readLastSignedInUser() : null,
+  // Offline startup can use the last verified account. When connected, first
+  // let the SDK reconcile it with the session currently held by this browser.
+  const [user, setUser] = useState(() =>
+    isSupabaseConfigured ? readLastSignedInUser(authStorageKey) : null,
   )
   const [session, setSession] = useState(null)
-  const [user, setUser] = useState(restoredUser)
-  const [loading, setLoading] = useState(isSupabaseConfigured && !restoredUser)
-  const [recoveryMode, setRecoveryMode] = useState(false)
+  const [loading, setLoading] = useState(() =>
+    isSupabaseConfigured && (!user || globalThis.navigator?.onLine !== false),
+  )
+  const [recoveryUserId, setRecoveryUserId] = useState(null)
+  const recoveryMode = Boolean(user && user.id === recoveryUserId)
   const appliedNamespaceRef = useRef(undefined)
+  const authRevision = useRef(0)
 
   // Applied during render, not in an effect: pages read localStorage while
   // they render, so an effect would let the first render of a newly signed-in
@@ -65,16 +68,22 @@ export function AuthProvider({ children }) {
     appliedNamespaceRef.current = activeUserId
   }
 
-  function applySession(nextSession) {
+  function applySession(nextSession, recovery = false) {
+    authRevision.current += 1
     setSession(nextSession)
     setUser(nextSession.user ?? null)
+    setRecoveryUserId((previous) =>
+      recovery || previous === nextSession.user?.id ? nextSession.user?.id ?? null : null,
+    )
     rememberSignedInUser(nextSession.user)
     setLoading(false)
   }
 
   function applySignedOut() {
+    authRevision.current += 1
     setSession(null)
     setUser(null)
+    setRecoveryUserId(null)
     forgetSignedInUser()
     setLoading(false)
   }
@@ -86,12 +95,13 @@ export function AuthProvider({ children }) {
     }
 
     let active = true
+    const initialRevision = authRevision.current
 
     supabase.auth
       .getSession()
       .then(({ data, error }) => {
-        if (!active) return
-        if (data.session) {
+        if (!active || authRevision.current !== initialRevision) return
+        if (data?.session) {
           applySession(data.session)
         } else if (error) {
           // Null WITH an error means the session could not be confirmed, not
@@ -106,21 +116,18 @@ export function AuthProvider({ children }) {
       })
       .catch(() => {
         // A thrown getSession is the same "cannot confirm" case as above.
-        if (!active) return
+        if (!active || authRevision.current !== initialRevision) return
         setLoading(false)
       })
 
     const { data: listener } = supabase.auth.onAuthStateChange(
       (event, nextSession) => {
-        // Opening the emailed reset link signs the user in with a recovery
-        // session. Without handling this they land on the dashboard with no
-        // way to actually set a new password.
-        if (event === 'PASSWORD_RECOVERY') {
-          setRecoveryMode(true)
+        if (!active || (event === 'INITIAL_SESSION' && authRevision.current !== initialRevision)) {
+          return
         }
 
         if (nextSession) {
-          applySession(nextSession)
+          applySession(nextSession, event === 'PASSWORD_RECOVERY')
           return
         }
 
@@ -129,15 +136,32 @@ export function AuthProvider({ children }) {
         // and that must not log the device out.
         if (event === 'SIGNED_OUT') {
           applySignedOut()
-          return
         }
-
-        setLoading(false)
       },
     )
 
+    // An expired session cannot reach the SDK's normal sign-out notification
+    // when token refresh is offline. Other tabs still observe its local removal.
+    function onStorage(event) {
+      if (![authStorageKey, LAST_SIGNED_IN_USER_KEY].includes(event.key) ||
+          !event.oldValue || event.newValue !== null) return
+      try {
+        const record = JSON.parse(event.oldValue)
+        const removedUserId = event.key === authStorageKey ? record?.user?.id : record?.id
+        const remembered = readLastSignedInUser()
+        if (removedUserId && removedUserId === appliedNamespaceRef.current &&
+            (!remembered || remembered.id === removedUserId) &&
+            window.localStorage.getItem(authStorageKey) === null) {
+          applySignedOut()
+        }
+      } catch {
+        // The SDK remains authoritative if browser storage cannot be read.
+      }
+    }
+    window.addEventListener('storage', onStorage)
     return () => {
       active = false
+      window.removeEventListener('storage', onStorage)
       listener?.subscription?.unsubscribe()
     }
   }, [])
@@ -187,16 +211,41 @@ export function AuthProvider({ children }) {
       return notConfigured
     }
 
+    const revision = authRevision.current
+    let error
     try {
-      const { error } = await supabase.auth.signOut()
-      // Do not wait for the SIGNED_OUT event: signing out offline can fail to
-      // reach the server, and the restored user must not outlive the intent.
-      forgetSignedInUser()
-      return { error }
-    } catch (error) {
-      forgetSignedInUser()
-      return { error: { message: normalizeError(error) } }
+      const result = await supabase.auth.signOut({ scope: 'local' })
+      error = result.error
+    } catch (failure) {
+      error = failure
     }
+    if (error && isAuthServiceUnavailable(error)) {
+      try {
+        const stored = window.localStorage.getItem(authStorageKey)
+        const remembered = readLastSignedInUser()
+        if (!stored && !remembered) {
+          // Some SDK network failures have already completed the device logout.
+          error = null
+        } else if (authRevision.current === revision && user?.id &&
+            (!remembered || remembered.id === user.id) &&
+            (!stored || JSON.parse(stored)?.user?.id === user.id)) {
+          // A failed refresh can leave credentials behind before signOut gets
+          // to its cleanup. Remove only this project's three auth storage keys.
+          const keys = [authStorageKey + '-code-verifier', authStorageKey + '-user', authStorageKey]
+          for (const key of keys) window.localStorage.removeItem(key)
+          if (keys.every((key) => window.localStorage.getItem(key) === null) && forgetSignedInUser()) {
+            error = null
+          } else {
+            error = { message: t('settings.notice.signOutFailed') }
+          }
+        }
+      } catch {
+        error = { message: t('settings.notice.signOutFailed') }
+      }
+    }
+    // The event usually arrives first. A newer sign-in wins over this request.
+    if (!error && authRevision.current === revision) applySignedOut()
+    return error ? { error: { message: normalizeError(error) } } : { error: null }
   }
 
   /**
@@ -212,7 +261,7 @@ export function AuthProvider({ children }) {
     try {
       const { data, error } = await supabase.auth.updateUser({ password })
       if (!error) {
-        setRecoveryMode(false)
+        setRecoveryUserId((current) => current === user?.id ? null : current)
       }
       return { data, error }
     } catch (error) {

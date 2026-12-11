@@ -3,7 +3,6 @@ import {
   Archive,
   CheckCircle2,
   ClipboardPaste,
-  Copy,
   Download,
   Eye,
   Package,
@@ -14,6 +13,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { CopyProgramPrompt } from './CopyProgramPrompt'
+import { getScheduleDayLabel } from '../utils/workoutSchedule'
 import { formatDate, t as translateText, useT, type MessageKey } from '../i18n'
 import { exerciseLibrary } from '../data/exerciseLibrary'
 import type {
@@ -39,7 +40,6 @@ import {
 import type { WorkoutProgram } from '../types/workoutProgram'
 import { exportWorkoutPlanJSON } from '../utils/exportUtils'
 import {
-  buildProgramAuthoringPrompt,
   deleteUserWorkoutProgram,
   getUserWorkoutPrograms,
   parseWorkoutProgramInput,
@@ -50,7 +50,6 @@ import {
 import {
   getCustomWorkoutPlan,
   getExerciseTargetLabel,
-  getUserProfileSettings,
   getWorkoutDisplaySettings,
   hasCustomWorkoutPlan,
 } from '../utils/settingsUtils'
@@ -853,7 +852,7 @@ function ProgramPreviewDialog({
           </div>
           <div>
             <dt>{t('pm.days')}</dt>
-            <dd>{program.normalWeeklyDays ?? program.days.length}</dd>
+            <dd>{program.cycleWeeks === 2 ? t('plan.alternating') : program.normalWeeklyDays ?? program.days.length}</dd>
           </div>
           <div>
             <dt>{t('pm.duration')}</dt>
@@ -962,13 +961,13 @@ function ProgramPreviewDialog({
 
         <section className="program-preview-days" aria-labelledby="program-days-title">
           <h3 id="program-days-title">
-            Weekly days ({program.normalWeeklyDays ?? program.days.length})
+            {program.cycleWeeks === 2 ? t('plan.alternating') : t('plan.schedule')}
           </h3>
           {program.days.map((day) => (
             <article className="program-preview-day" key={day.day}>
               <div className="program-preview-day__heading">
                 <div>
-                  <p className="eyebrow">Day {day.day}</p>
+                  <p className="eyebrow">{getScheduleDayLabel(day.day, program.cycleWeeks)}</p>
                   <h4>{day.name}</h4>
                 </div>
                 <span>{day.estimatedTime}</span>
@@ -1441,7 +1440,6 @@ interface PasteProgramPanelProps {
 /**
  * Upload-a-program panel.
  *
- * No program ships with the app, so this is how every account gets one.
  * Uploading a .json file and pasting JSON text feed the exact same parser and
  * the same per-user program list; the file picker is just the path that works
  * when the program arrived as a file rather than on the clipboard.
@@ -1459,7 +1457,6 @@ export function PasteProgramPanel({
   const [destination, setDestination] = useState<TrainingLocation | 'both'>(defaultLocation)
   const [text, setText] = useState('')
   const [result, setResult] = useState<ParsedWorkoutProgramResult | null>(null)
-  const [copyLabel, setCopyLabel] = useState<'idle' | 'copied' | 'manual'>('idle')
   const [fileName, setFileName] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -1531,19 +1528,6 @@ export function PasteProgramPanel({
     )
   }
 
-  async function handleCopyPrompt() {
-    const prompt = buildProgramAuthoringPrompt(getUserProfileSettings())
-    try {
-      await navigator.clipboard.writeText(prompt)
-      setCopyLabel('copied')
-    } catch {
-      // Clipboard access can be blocked; fall back to a manual selection.
-      setCopyLabel('manual')
-      setText(prompt)
-    }
-    window.setTimeout(() => setCopyLabel('idle'), 2500)
-  }
-
   function handleDelete(program: UserWorkoutProgram) {
     if (isInstalled(program)) return
     const confirmed = window.confirm(
@@ -1606,18 +1590,7 @@ export function PasteProgramPanel({
             </p>
           ) : null}
 
-          <button
-            className="workout-secondary-button paste-program__prompt-button"
-            onClick={handleCopyPrompt}
-            type="button"
-          >
-            <Copy size={17} strokeWidth={2.4} aria-hidden="true" />
-            {copyLabel === 'copied'
-              ? t('action.copied')
-              : copyLabel === 'manual'
-                ? t('setup.program.copyManual')
-                : t('setup.program.copyPrompt')}
-          </button>
+          <CopyProgramPrompt destination={destination} />
 
           <label className="paste-program__label" htmlFor="paste-program-input">
             {t('paste.jsonLabel')}{' '}
@@ -1674,6 +1647,7 @@ export function PasteProgramPanel({
                       days: result.program.days.length,
                       exercises: countExercises(result.program.days),
                     })}
+                    {result.program.cycleWeeks === 2 && <> · {t('plan.alternating')}</>}
                   </p>
                   <p className="paste-program__result-note">
                     {t('paste.saveHint')}

@@ -15,7 +15,7 @@ import {
 } from '../data/exerciseLibrary'
 
 type CategoryFilter = ExerciseCategory | 'All'
-type EquipmentFilter = EquipmentTag | 'All'
+export type EquipmentFilter = EquipmentTag | 'All' | 'No equipment'
 type DifficultyFilter = Difficulty | 'All'
 
 export type MediaFilter = 'All' | 'Has video' | 'Has image'
@@ -89,6 +89,7 @@ export function ExerciseFilters({
             value={selectedEquipment}
           >
             <option value="All">{t('library.filter.allEquipment')}</option>
+            <option value="No equipment">{t('library.filter.noEquipment')}</option>
             {equipmentOptions.map((item) => (
               <option key={item} value={item}>
                 {translateEquipment(item, language)}

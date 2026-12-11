@@ -1,0 +1,137 @@
+.program-setup.first-plan {
+  gap: 16px;
+  max-width: 600px;
+  padding: clamp(18px, 4vw, 44px) clamp(16px, 4vw, 28px) 48px;
+}
+
+.first-plan__top,
+.first-plan__brand,
+.first-plan__card-heading,
+.first-plan__card-heading span,
+.first-plan__moves li {
+  align-items: center;
+  display: flex;
+}
+
+.first-plan__top,
+.first-plan__card-heading,
+.first-plan__moves li {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  justify-content: space-between;
+}
+
+.first-plan__brand {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 800;
+  gap: 8px;
+}
+
+.first-plan__brand svg,
+.first-plan__import > summary > svg:first-child {
+  color: var(--green);
+}
+
+.first-plan__intro {
+  padding-block: clamp(12px, 3vw, 32px) 0;
+}
+
+.first-plan__intro h1 {
+  font-size: clamp(28px, 5vw, 38px);
+  letter-spacing: -.035em;
+  margin-block: 6px 10px;
+}
+
+.first-plan__starter,
+.first-plan__import {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  min-width: 0;
+}
+
+.first-plan__starter {
+  background: linear-gradient(135deg, rgba(27, 210, 220, .1), transparent 75%), var(--surface);
+  padding: clamp(16px, 4vw, 26px);
+}
+
+.first-plan__card-heading h2 {
+  font-size: 22px;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.first-plan__card-heading span {
+  color: var(--soft);
+  font-size: 13px;
+  gap: 5px;
+}
+
+.first-plan__starter p {
+  color: var(--soft);
+  font-size: 14px;
+  margin: 8px 0 16px;
+}
+
+.first-plan__moves {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+}
+
+.first-plan__moves li {
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  padding-block: 9px;
+}
+
+.first-plan__moves small {
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.first-plan__import {
+  background: var(--surface);
+}
+
+.first-plan__import > summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font-weight: 700;
+  gap: 10px;
+  min-height: 56px;
+  padding: 14px 16px;
+}
+
+.first-plan__import > summary::-webkit-details-marker {
+  display: none;
+}
+
+.first-plan__import > summary > svg:last-child {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.first-plan__import[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.first-plan__import-body {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.first-plan__import-body .paste-program__destination {
+  margin: 0;
+}
+
+.first-plan :is(button, a, summary, select, textarea):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}

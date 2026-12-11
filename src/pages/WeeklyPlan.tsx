@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { ExerciseDetailModal } from '../components/ExerciseDetailModal'
 import { t as translateText, useT } from '../i18n'
 import { PrintableWeeklyPlan } from '../print/PrintableWeeklyPlan'
+import { useLocalToday } from '../hooks/useLocalToday'
+import { getCycleWeek, getCycleWeekLabel, getDaysForCycleWeek, getScheduleDayLabel, type CycleWeek } from '../utils/workoutSchedule'
 import type { LibraryExercise } from '../data/exerciseLibrary'
 import type { Exercise, ExercisePhaseTarget } from '../data/workoutPlan'
 import {
@@ -28,9 +30,13 @@ export function WeeklyPlan({ onNavigate }: WeeklyPlanProps) {
     null,
   )
   const activeProgram = getActiveWorkoutProgram()
-  const plan = activeProgram.days
-  const trainingDayCount = getTrainingDays(activeProgram).length
-  const restDayCount = getRestDays(activeProgram).length
+  const today = useLocalToday()
+  const currentWeek = getCycleWeek(activeProgram, today)
+  const [previewWeek, setPreviewWeek] = useState<CycleWeek | null>(null)
+  const displayedWeek = previewWeek ?? currentWeek
+  const plan = getDaysForCycleWeek(activeProgram, displayedWeek)
+  const trainingDayCount = getTrainingDays(plan).length
+  const restDayCount = getRestDays(plan).length
   const ruleSections = getRuleSections(activeProgram.rules)
   const weeklyPlanPrintData = prepareWeeklyPlanPrintData(
     plan,
@@ -47,7 +53,7 @@ export function WeeklyPlan({ onNavigate }: WeeklyPlanProps) {
           <p>{activeProgram.description}</p>
           <div className="tag-row">
             <span className="tag tag--category">
-              {t('plan.splitTag', { days: plan.length })}
+              {activeProgram.cycleWeeks === 2 ? t('plan.alternating') : t('plan.splitTag', { days: plan.length })}
             </span>
             {activeProgram.programVersion ? (
               <span className="tag tag--secondary-muscle">
@@ -91,7 +97,7 @@ export function WeeklyPlan({ onNavigate }: WeeklyPlanProps) {
         </div>
         <div className="hero-target">
           <CalendarDays size={22} strokeWidth={2.4} aria-hidden="true" />
-          <span>{t('plan.schedule')}</span>
+          <span>{activeProgram.cycleWeeks === 2 ? getCycleWeekLabel(displayedWeek) : t('plan.schedule')}</span>
           <strong>
             {t('plan.scheduleSummary', {
               sessions: t('plan.scheduledSessions', { count: trainingDayCount }),
@@ -100,6 +106,53 @@ export function WeeklyPlan({ onNavigate }: WeeklyPlanProps) {
           </strong>
         </div>
       </header>
+
+      {activeProgram.cycleWeeks === 2 && (
+        <div className="location-toggle" role="group" aria-label={t('plan.previewWeek')}>
+          {([1, 2] as const).map((week) => (
+            <button key={week} type="button" aria-pressed={displayedWeek === week}
+              className={displayedWeek === week ? 'is-active' : ''}
+              onClick={() => setPreviewWeek(week === currentWeek ? null : week)}>
+              {week === currentWeek ? t('plan.currentCycleWeek', { week: getCycleWeekLabel(week) }) : getCycleWeekLabel(week)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="weekly-plan-grid">
+        {plan.map((day) => (
+          <article className="dashboard-card weekly-day-card" key={day.day}>
+            <div className="weekly-day-card__head">
+              <div>
+                <p className="eyebrow">{getScheduleDayLabel(day.day, activeProgram.cycleWeeks)}</p>
+                <h2>{day.name}</h2>
+              </div>
+              <span className="weekly-day-time">
+                <Clock3 size={16} strokeWidth={2.4} aria-hidden="true" />
+                {day.estimatedTime}
+              </span>
+            </div>
+
+            <div className="weekly-focus-row">
+              {day.focus.map((focus) => (
+                <span className="weekly-focus-chip" key={focus}>
+                  {focus}
+                </span>
+              ))}
+            </div>
+
+            <ul className="weekly-exercise-list">
+              {day.exercises.map((exercise, index) => (
+                <ExerciseSlotRow
+                  exercise={exercise}
+                  key={`${exercise.id}-${index}`}
+                  onOpenGuide={setViewingExercise}
+                />
+              ))}
+            </ul>
+          </article>
+        ))}
+      </div>
 
       {activeProgram.progressionPhases.length > 0 ? (
         <section aria-labelledby="program-progression-title">
@@ -168,41 +221,6 @@ export function WeeklyPlan({ onNavigate }: WeeklyPlanProps) {
           </div>
         </section>
       ) : null}
-
-      <div className="weekly-plan-grid">
-        {plan.map((day) => (
-          <article className="dashboard-card weekly-day-card" key={day.day}>
-            <div className="weekly-day-card__head">
-              <div>
-                <p className="eyebrow">{t('workout.dayNumber', { day: day.day })}</p>
-                <h2>{day.name}</h2>
-              </div>
-              <span className="weekly-day-time">
-                <Clock3 size={16} strokeWidth={2.4} aria-hidden="true" />
-                {day.estimatedTime}
-              </span>
-            </div>
-
-            <div className="weekly-focus-row">
-              {day.focus.map((focus) => (
-                <span className="weekly-focus-chip" key={focus}>
-                  {focus}
-                </span>
-              ))}
-            </div>
-
-            <ul className="weekly-exercise-list">
-              {day.exercises.map((exercise, index) => (
-                <ExerciseSlotRow
-                  exercise={exercise}
-                  key={`${exercise.id}-${index}`}
-                  onOpenGuide={setViewingExercise}
-                />
-              ))}
-            </ul>
-          </article>
-        ))}
-      </div>
 
       {activeProgram.standaloneWorkouts.length > 0 ? (
         <section aria-labelledby="standalone-workouts-title">

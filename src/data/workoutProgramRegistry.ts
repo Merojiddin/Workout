@@ -6,13 +6,9 @@ import { getUserWorkoutPrograms } from '../utils/userWorkoutPrograms'
 import { validateWorkoutProgram } from '../utils/workoutProgramValidation'
 
 /**
- * No program ships with the app.
- *
- * Every program is uploaded by the person using it and stored under their own
- * namespaced key, so one account can never see, install, or inherit another
- * account's plan. The glob below stays because the loading and validation path
- * is shared with uploaded programs, but src/data/workout-programs/ now holds
- * only the ignored authoring template.
+ * Each account starts with an empty registry. Choosing the optional starter
+ * creates a personal definition through the same catalog used by imports.
+ * The build-time glob currently contains only the ignored authoring template.
  */
 
 export interface WorkoutProgramRegistryValidationResult

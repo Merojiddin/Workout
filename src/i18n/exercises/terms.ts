@@ -23,7 +23,7 @@ const viCategories: TermMap = {
 }
 
 const viEquipment: TermMap = {
-  Bodyweight: 'Không dụng cụ',
+  Bodyweight: 'Trọng lượng cơ thể',
   Backpack: 'Ba lô',
   'Pull-up bar': 'Xà đơn',
   Dips: 'Xà kép',

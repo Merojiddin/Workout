@@ -48,6 +48,9 @@ export function validateWorkoutProgram(
   ) {
     errors.push(t('valid.durationWeeks'))
   }
+  if (program.cycleWeeks !== undefined && program.cycleWeeks !== 1 && program.cycleWeeks !== 2) {
+    errors.push(t('valid.cycleWeeks'))
+  }
   if (
     program.normalWeeklyDays !== undefined &&
     !isPositiveInteger(program.normalWeeklyDays)
@@ -99,8 +102,8 @@ export function validateWorkoutProgram(
     return { valid: false, errors, warnings }
   }
 
-  if (program.days.length !== 7) {
-    warnings.push(t('valid.notSevenDays'))
+  if (program.cycleWeeks !== 2 && program.days.length !== 7) {
+    warnings.push(t(program.days.length === 14 ? 'valid.fourteenDays' : 'valid.notSevenDays'))
   }
 
   const seenDayNumbers = new Set<number>()
@@ -210,7 +213,15 @@ export function validateWorkoutProgram(
     })
   })
 
-  if (
+  if (program.cycleWeeks === 2) {
+    if (program.days.length !== 14 || seenDayNumbers.size !== 14 ||
+        validDayNumbers.some((number) => number > 14)) {
+      errors.push(t('valid.twoWeekDays'))
+    }
+    if (isPositiveInteger(program.normalWeeklyDays) && program.normalWeeklyDays !== 7) {
+      errors.push(t('valid.twoWeekWeeklyDays'))
+    }
+  } else if (
     isPositiveInteger(program.normalWeeklyDays) &&
     program.normalWeeklyDays !== program.days.length
   ) {
@@ -232,7 +243,8 @@ export function validateWorkoutProgram(
   // `alternatives`. A program carrying none installs perfectly well and then
   // silently has no choice to offer, which reads as a missing feature rather
   // than a missing block - so it is said out loud at install time.
-  if (!programOffersLocationVariants(program.days)) {
+  if ((!Array.isArray(program.trainingLocations) || program.trainingLocations.length > 1) &&
+      !programOffersLocationVariants(program.days)) {
     warnings.push(t('valid.noLocationVariants'))
   }
 

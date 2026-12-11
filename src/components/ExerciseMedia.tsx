@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { getPlanfitExerciseMedia, planfitExerciseMatches } from '../data/planfitExerciseMedia'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { useT } from '../i18n'
 import {
@@ -122,6 +123,14 @@ export function ExerciseMedia({
 
   const imageSrc = imageFailed ? DEFAULT_EXERCISE_IMAGE : getExerciseImage(exercise)
   const videoOpen = showVideo && hasVideo
+  const match = exercise.id ? planfitExerciseMatches[exercise.id] : undefined
+  const planfitMedia = exercise.id ? getPlanfitExerciseMedia(exercise.id) : undefined
+  const showingPlanfitMedia = hasGif
+    ? gifUrl === planfitMedia?.gifUrl
+    : imageSrc === planfitMedia?.imageUrl
+  const mediaCaption = showingPlanfitMedia && match && match.confidence !== 'high'
+    ? t('media.relatedMovement', { name: match.planfitName })
+    : exerciseName
 
   function toggleVideo() {
     setVideoLoaded(false)
@@ -209,7 +218,7 @@ export function ExerciseMedia({
                     />
                   )}
                   <figcaption className="exercise-media__caption">
-                    {exerciseName}
+                    {mediaCaption}
                   </figcaption>
                 </figure>
               ) : null}
@@ -232,7 +241,7 @@ export function ExerciseMedia({
                   />
                   <figcaption className="exercise-media__caption">
                     {exercise.imageUrl && !imageFailed
-                      ? exerciseName
+                      ? mediaCaption
                       : t('media.imageComingSoon')}
                   </figcaption>
                 </figure>

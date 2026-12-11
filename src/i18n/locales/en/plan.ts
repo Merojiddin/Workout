@@ -6,6 +6,12 @@
  * Only the labels the app puts around them are translated here.
  */
 export const planMessages = {
+  'plan.weekA': 'Week A',
+  'plan.weekB': 'Week B',
+  'plan.cycleDay': '{week} · {weekday}',
+  'plan.alternating': 'Two-week rotation',
+  'plan.previewWeek': 'Week to preview',
+  'plan.currentCycleWeek': '{week} (current)',
   'plan.eyebrow': 'Weekly Plan',
   'plan.splitTag': '{days}-day training split',
   'plan.versionTag': 'Version {version}',

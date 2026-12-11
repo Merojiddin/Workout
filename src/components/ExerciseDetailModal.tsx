@@ -12,13 +12,12 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { Difficulty, LibraryExercise } from '../data/exerciseLibrary'
 import {
   formatDate,
   useLanguage,
   type MessageKey,
-  type TranslateFn,
 } from '../i18n'
 import {
   getExerciseCopy,
@@ -27,11 +26,10 @@ import {
   translateEquipment,
 } from '../i18n/exercises'
 import {
-  findProgramDay,
   getActiveWorkoutProgram,
   getDayLabel,
-  type ActiveWorkoutProgram,
 } from '../utils/activeWorkoutProgram'
+import { findLibraryExerciseForWorkout, getEffectiveExerciseLibrary } from '../utils/settingsUtils'
 import {
   getExerciseHistory,
   getExerciseTrend,
@@ -43,6 +41,7 @@ import { ExerciseMedia } from './ExerciseMedia'
 import { ExerciseMuscleMap } from './ExerciseMuscleMap'
 import { ExerciseMediaEditor } from './ExerciseMediaEditor'
 import { Tag, type TagVariant } from './Tag'
+import './ExerciseDetailModal.css'
 
 type DetailTab = 'info' | 'muscles' | 'history' | 'progress'
 
@@ -89,7 +88,18 @@ export function ExerciseDetailModal({
     [exercise.id, exercise.name],
   )
   const trend = useMemo(() => getExerciseTrend(history), [history])
-  const activeProgram = getActiveWorkoutProgram()
+  const activeProgram = useMemo(() => getActiveWorkoutProgram(), [])
+  const relatedDays = useMemo(() => {
+    const library = getEffectiveExerciseLibrary()
+    return activeProgram.days.filter((day) => day.exercises.some((slot) => {
+      const options = [
+        slot,
+        ...(slot.alternatives?.home ?? []),
+        ...(slot.alternatives?.gym ?? []),
+      ]
+      return options.some((option) => findLibraryExerciseForWorkout(option, library)?.id === exercise.id)
+    }))
+  }, [exercise.id, activeProgram])
   const progressionAdvice = useMemo(
     () =>
       getGeneralProgressionAdvice({
@@ -106,30 +116,50 @@ export function ExerciseDetailModal({
     [exercise, language],
   )
 
+  const dialogRef = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose()
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const opener = document.activeElement
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true })
       }
     }
+  }, [])
 
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-  }, [onClose])
+  function handleTabKey(event: KeyboardEvent<HTMLDivElement>) {
+    const count = DETAIL_TABS.length
+    const index = DETAIL_TABS.findIndex((item) => item.id === tab)
+    const positions: Record<string, number> = {
+      ArrowLeft: (index + count - 1) % count,
+      ArrowRight: (index + 1) % count,
+      Home: 0,
+      End: count - 1,
+    }
+    const next = positions[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    setTab(DETAIL_TABS[next].id)
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next].focus()
+  }
 
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      role="presentation"
+    <dialog
+      aria-labelledby="exercise-detail-title"
+      className="modal-backdrop exercise-detail-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      ref={dialogRef}
     >
-      <section
-        aria-labelledby="exercise-detail-title"
-        aria-modal="true"
-        className="workout-detail-modal exercise-detail-modal"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-      >
+      <section className="workout-detail-modal exercise-detail-modal">
         <header className="modal-header">
           <div>
             <p className="eyebrow">
@@ -154,6 +184,7 @@ export function ExerciseDetailModal({
             what you have already done, and whether it is going anywhere. */}
         <div
           className="detail-tabs"
+          onKeyDown={handleTabKey}
           role="tablist"
           aria-label={t('library.modal.tabsAria')}
         >
@@ -166,6 +197,7 @@ export function ExerciseDetailModal({
               key={item.id}
               onClick={() => setTab(item.id)}
               role="tab"
+              tabIndex={tab === item.id ? 0 : -1}
               type="button"
             >
               {t(item.labelKey)}
@@ -178,9 +210,10 @@ export function ExerciseDetailModal({
           hidden={tab !== 'info'}
           id="exercise-detail-panel-info"
           role="tabpanel"
+          tabIndex={0}
         >
         <div className="exercise-detail-media">
-          <ExerciseMedia exercise={exercise} showVideoDefault />
+          <ExerciseMedia exercise={copy} showVideoDefault />
           {onUpdateExercise ? (
             <ExerciseMediaEditor
               exercise={exercise}
@@ -204,8 +237,8 @@ export function ExerciseDetailModal({
           <div className="info-cell">
             <ListOrdered size={17} strokeWidth={2.2} aria-hidden="true" />
             <b>
-              {exercise.equipment[0]
-                ? translateEquipment(exercise.equipment[0], language)
+              {exercise.equipment.length
+                ? exercise.equipment.map((item) => translateEquipment(item, language)).join(', ')
                 : t('library.modal.noEquipment')}
             </b>
             <span>{t('library.modal.equipment')}</span>
@@ -318,17 +351,17 @@ export function ExerciseDetailModal({
               <CalendarDays size={18} strokeWidth={2.4} aria-hidden="true" />
               {t('library.modal.relatedDays')}
             </h3>
-            {exercise.relatedWorkoutDays.length > 0 ? (
+            {relatedDays.length > 0 ? (
               <div className="tag-row">
-                {exercise.relatedWorkoutDays.map((day) => (
-                  <Tag key={day} variant="neutral">
-                    {getRelatedDayLabel(activeProgram, day, t)}
+                {relatedDays.map((day) => (
+                  <Tag key={day.day} variant="neutral">
+                    {getDayLabel(day, activeProgram.cycleWeeks)}
                   </Tag>
                 ))}
               </div>
             ) : (
               <p className="exercise-detail-muted">
-                {t('library.modal.accessoryWork')}
+                {t('library.modal.noRelatedDays')}
               </p>
             )}
           </section>
@@ -340,6 +373,7 @@ export function ExerciseDetailModal({
           hidden={tab !== 'muscles'}
           id="exercise-detail-panel-muscles"
           role="tabpanel"
+          tabIndex={0}
         >
           <div className="exercise-detail-tags">
             <div className="exercise-detail-taggroup">
@@ -411,6 +445,7 @@ export function ExerciseDetailModal({
           hidden={tab !== 'history'}
           id="exercise-detail-panel-history"
           role="tabpanel"
+          tabIndex={0}
         >
           {history.isEmpty ? (
             <p className="exercise-detail-muted">
@@ -456,6 +491,7 @@ export function ExerciseDetailModal({
           hidden={tab !== 'progress'}
           id="exercise-detail-panel-progress"
           role="tabpanel"
+          tabIndex={0}
         >
           {trend.points.length < 2 ? (
             <p className="exercise-detail-muted">
@@ -500,7 +536,7 @@ export function ExerciseDetailModal({
           )}
         </div>
       </section>
-    </div>
+    </dialog>
   )
 }
 
@@ -512,13 +548,4 @@ function formatShortDate(isoDate: string): string {
   }
 
   return formatDate(parsed, { month: 'short', day: '2-digit' })
-}
-
-function getRelatedDayLabel(
-  program: ActiveWorkoutProgram,
-  dayNumber: number,
-  t: TranslateFn,
-): string {
-  const day = findProgramDay(program, dayNumber)
-  return day ? getDayLabel(day) : t('workout.dayNumber', { day: dayNumber })
 }

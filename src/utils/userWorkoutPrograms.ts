@@ -1,5 +1,6 @@
 import { t } from '../i18n/t'
 import { exerciseCategories, exerciseLibrary } from '../data/exerciseLibrary'
+import type { TrainingLocation } from '../data/workoutPlan'
 import type {
   WorkoutProgram,
   WorkoutProgramValidationResult,
@@ -242,11 +243,19 @@ export function parseWorkoutProgramInput(
  */
 export function buildProgramAuthoringPrompt(
   profileSettings?: UserProfileSettingsLike,
+  { destination = 'both', cycleWeeks = 2 }: {
+    destination?: TrainingLocation | 'both'
+    cycleWeeks?: 1 | 2
+  } = {},
 ): string {
   return t('prompt.template', {
     today: toLocalIsoDate(),
     aboutMe: buildAboutMeSection(profileSettings),
     exerciseIds: buildExerciseIdCatalog(),
+    cycleWeeks,
+    schedule: t(cycleWeeks === 2 ? 'prompt.scheduleTwo' : 'prompt.scheduleOne'),
+    locations: JSON.stringify(destination === 'both' ? ['home', 'gym'] : [destination]),
+    equipmentBrief: t(`prompt.location.${destination}`),
   })
 }
 

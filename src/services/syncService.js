@@ -13,7 +13,6 @@ import { pushBodyCheckInToCloud } from './bodyCheckInService'
 import { pushNutritionLogToCloud } from './nutritionService'
 import {
   fetchGuidedCatalogFromCloud,
-  fetchUserWorkoutProgramsFromCloud,
   saveCustomExerciseLibrary,
   saveCustomWorkoutPlan,
   saveGuidedCatalogToCloud,
@@ -56,6 +55,7 @@ import {
   DISMISSED_WORKOUT_PROGRAMS_KEY,
   INSTALLED_WORKOUT_PROGRAM_KEY,
   resolveStorageKey,
+  safeSetJSON,
   USER_WORKOUT_PROGRAMS_KEY,
 } from '../utils/storageUtils'
 import { hydrateWorkoutProgramManagerFromCloudSettings } from './workoutProgramService'
@@ -72,6 +72,22 @@ import { hydrateWorkoutProgramManagerFromCloudSettings } from './workoutProgramS
 const USER_SETTINGS_KEY = 'userProfileSettings'
 const MAX_QUEUE_ATTEMPTS = 5
 const queueDrains = new Map()
+/** @type {Map<string, ReturnType<typeof hydrateProgramDocuments>>} */
+const programReads = new Map()
+const downloadGenerations = new Map()
+
+// A deliberate device wipe cancels any pending cloud reads for that account,
+// including reads that started on an already-empty mirror.
+export function invalidateCloudDownloads(user) {
+  if (!user?.id) return
+  downloadGenerations.set(user.id, (downloadGenerations.get(user.id) ?? 0) + 1)
+  programReads.delete(user.id)
+}
+
+function downloadIsCurrent(user) {
+  const generation = downloadGenerations.get(user?.id)
+  return () => isUserStorageActive(user) && generation === downloadGenerations.get(user.id)
+}
 
 export function getLocalDataSummary() {
   return {
@@ -127,10 +143,11 @@ export async function getCloudDataSummary(user) {
  * Returns the number of sessions in the reconciled catalog.
  */
 export async function reconcileGuidedCatalog(user) {
-  if (!isUserStorageActive(user)) return 0
+  const current = downloadIsCurrent(user)
+  if (!current()) return 0
   const local = readLocalGuidedCatalog()
   const cloud = normalizeGuidedCatalog(await fetchGuidedCatalogFromCloud(user))
-  if (!isUserStorageActive(user)) return 0
+  if (!current()) return 0
   const merged = mergeGuidedCatalogs(local, cloud)
 
   writeLocalGuidedCatalog(merged)
@@ -231,11 +248,73 @@ export async function syncLocalToCloud(user) {
   return summary
 }
 
-export async function syncCloudToLocal(user) {
+// Share a read across simultaneous mounts/syncs. Its snapshot guards remain in
+// force even if a selection finishes uploading before all responses arrive.
+export function syncProgramDocumentsToLocal(user) {
+  const id = user?.id
+  const pending = programReads.get(id)
+  if (pending) return pending
+  const read = hydrateProgramDocuments(user).finally(() => {
+    if (programReads.get(id) === read) programReads.delete(id)
+  })
+  programReads.set(id, read)
+  return read
+}
+
+async function hydrateProgramDocuments(user) {
+  const result = { checked: false, settings: 0, customPlan: 0, userPrograms: 0 }
+  const current = downloadIsCurrent(user)
+  if (!isCloudMode(user) || !current()) return result
+  if (!isBrowserOnline()) throw new Error(t('sync.checkPlanFailed'))
+
+  const snapshot = captureProgramMirror()
+  const hadPendingChanges = hasPendingProgramChanges()
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 20_000)
+  const [settings, plan, programs] = await Promise.all([
+    fetchSingleValue('user_settings', user, 'settings', controller.signal),
+    fetchSingleValue('custom_workout_plans', user, 'plan', controller.signal),
+    fetchSingleValue('user_workout_programs', user, 'programs', controller.signal),
+  ]).finally(() => clearTimeout(timeout))
+  if (!current() || hadPendingChanges || hasPendingProgramChanges() ||
+      snapshot !== captureProgramMirror()) return result
+
+  // Persist the complete catalog before anything that makes an installed plan
+  // visible. A storage failure must never be interpreted as an empty account.
+  if (programs !== null && !Array.isArray(programs)) throw new Error(t('sync.checkPlanFailed'))
+  if (programs?.length) {
+    backupLocalKey(USER_WORKOUT_PROGRAMS_KEY)
+    replaceUserWorkoutPrograms(programs)
+    if (JSON.stringify(getUserWorkoutPrograms()) !== JSON.stringify(programs)) {
+      throw new Error(t('sync.checkPlanFailed'))
+    }
+    result.userPrograms = programs.length
+  }
+  if (settings) {
+    backupLocalKey(USER_SETTINGS_KEY)
+    backupLocalKey(INSTALLED_WORKOUT_PROGRAM_KEY)
+    backupLocalKey(DISMISSED_WORKOUT_PROGRAMS_KEY)
+    backupLocalKey(CLOUD_WORKOUT_PROGRAM_MANAGER_CACHE_KEY)
+    if (!safeSetJSON(USER_SETTINGS_KEY, settings)) throw new Error(t('error.storageFull'))
+    const hydration = hydrateWorkoutProgramManagerFromCloudSettings(settings, user.id)
+    if (!hydration.success) throw new Error([hydration.message, ...hydration.details].join(' '))
+    result.settings = 1
+  }
+  if (plan) {
+    backupLocalKey('customWorkoutPlan')
+    if (!safeSetJSON('customWorkoutPlan', plan)) throw new Error(t('error.storageFull'))
+    result.customPlan = 1
+  }
+  return { ...result, checked: true }
+}
+
+/** @param {any} user @param {{ onProgramsChecked?: (checked: boolean) => void }} [options] */
+export async function syncCloudToLocal(user, { onProgramsChecked } = {}) {
   if (!isCloudMode(user)) {
     throw new Error(t('sync.signInDownload'))
   }
 
+  const current = downloadIsCurrent(user)
   const summary = {
     workoutSessions: 0,
     bodyCheckIns: 0,
@@ -247,20 +326,25 @@ export async function syncCloudToLocal(user) {
     guidedWorkouts: 0,
     errors: [],
   }
-  if (!isUserStorageActive(user)) return summary
+  if (!current()) return summary
 
-  // A cloud read started before a selection must not undo it, even if the
-  // selection finishes syncing while that read is still in flight.
-  const programSnapshot = captureProgramMirror()
-  const hadPendingProgramChanges = hasPendingProgramChanges()
-  const mayHydratePrograms = () => isUserStorageActive(user) &&
-    !hadPendingProgramChanges && !hasPendingProgramChanges() &&
-    programSnapshot === captureProgramMirror()
+  let programsChecked = false
+  try {
+    const programs = await syncProgramDocumentsToLocal(user)
+    summary.settings = programs.settings
+    summary.customPlan = programs.customPlan
+    summary.userPrograms = programs.userPrograms
+    programsChecked = programs.checked
+  } catch (error) {
+    summary.errors.push(describe(t('sync.entity.workoutPlan'), error))
+  }
+  if (!current()) return summary
+  onProgramsChecked?.(programsChecked)
 
   // Workout sessions (reconstruct from raw_data).
   try {
     const sessions = await fetchAll('workout_sessions', user, 'date')
-    if (!isUserStorageActive(user)) return summary
+    if (!current()) return summary
     const list = sessions.map((row) => row.raw_data ?? { id: row.local_id ?? row.id })
     if (list.length > 0) {
       backupLocalKey(WORKOUT_SESSIONS_KEY)
@@ -277,7 +361,7 @@ export async function syncCloudToLocal(user) {
   // Body check-ins.
   try {
     const rows = await fetchAll('body_check_ins', user, 'date')
-    if (!isUserStorageActive(user)) return summary
+    if (!current()) return summary
     const list = rows.map((row) => row.raw_data).filter(Boolean)
     if (list.length > 0) {
       backupLocalKey(BODY_CHECK_INS_KEY)
@@ -294,7 +378,7 @@ export async function syncCloudToLocal(user) {
   // Nutrition logs.
   try {
     const rows = await fetchAll('nutrition_logs', user, 'date')
-    if (!isUserStorageActive(user)) return summary
+    if (!current()) return summary
     const list = rows.map((row) => row.raw_data).filter(Boolean)
     if (list.length > 0) {
       backupLocalKey(NUTRITION_LOGS_KEY)
@@ -308,57 +392,13 @@ export async function syncCloudToLocal(user) {
     summary.errors.push(describe(t('sync.entity.nutritionLogs'), error))
   }
 
-  // Read the related program documents together and commit without yielding,
-  // so a local selection cannot leave metadata and editable days out of step.
-  try {
-    const [settings, plan, programs] = await Promise.all([
-      fetchSingleValue('user_settings', user, 'settings'),
-      fetchSingleValue('custom_workout_plans', user, 'plan'),
-      fetchUserWorkoutProgramsFromCloud(user),
-    ])
-    if (!isUserStorageActive(user)) return summary
-    if (mayHydratePrograms()) {
-      if (settings) {
-      backupLocalKey(USER_SETTINGS_KEY)
-      backupLocalKey(INSTALLED_WORKOUT_PROGRAM_KEY)
-      backupLocalKey(DISMISSED_WORKOUT_PROGRAMS_KEY)
-      backupLocalKey(CLOUD_WORKOUT_PROGRAM_MANAGER_CACHE_KEY)
-      writeJsonKey(USER_SETTINGS_KEY, settings)
-      const hydration = hydrateWorkoutProgramManagerFromCloudSettings(
-        settings,
-        user.id,
-      )
-      if (!hydration.success) {
-        summary.errors.push(
-          describe(
-            t('sync.entity.programMetadata'),
-            new Error([hydration.message, ...hydration.details].join(' ')),
-          ),
-        )
-      }
-      summary.settings = 1
-      }
-      if (plan) {
-        backupLocalKey('customWorkoutPlan')
-        writeJsonKey('customWorkoutPlan', plan)
-        summary.customPlan = 1
-      }
-      if (Array.isArray(programs) && programs.length > 0) {
-        backupLocalKey(USER_WORKOUT_PROGRAMS_KEY)
-        summary.userPrograms = replaceUserWorkoutPrograms(programs).length
-      }
-    }
-  } catch (error) {
-    summary.errors.push(describe('settings', error))
-  }
-
   try {
     const library = await fetchSingleValue(
       'custom_exercise_libraries',
       user,
       'library',
     )
-    if (!isUserStorageActive(user)) return summary
+    if (!current()) return summary
     if (library) {
       backupLocalKey('customExerciseLibrary')
       writeJsonKey('customExerciseLibrary', library)
@@ -367,6 +407,8 @@ export async function syncCloudToLocal(user) {
   } catch (error) {
     summary.errors.push(describe(t('sync.entity.exerciseLibrary'), error))
   }
+
+  if (!current()) return summary
 
   // Runs on every app load (see App.tsx), which is what makes a session
   // imported on one device show up on the other without anyone pressing sync.
@@ -480,12 +522,13 @@ async function fetchAll(table, user, orderColumn) {
   return data ?? []
 }
 
-async function fetchSingleValue(table, user, column) {
-  const { data, error } = await supabase
+async function fetchSingleValue(table, user, column, signal) {
+  const query = supabase
     .from(table)
     .select(column)
     .eq('user_id', user.id)
     .maybeSingle()
+  const { data, error } = await (signal ? query.abortSignal(signal) : query)
   if (error) {
     throw error
   }

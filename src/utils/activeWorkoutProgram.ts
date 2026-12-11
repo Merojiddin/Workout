@@ -1,4 +1,5 @@
 import { t } from '../i18n/t'
+import { getScheduledWeekDays, getScheduleDayLabel, type CycleWeek } from './workoutSchedule'
 import type { LibraryExercise } from '../data/exerciseLibrary'
 import { resolveExerciseLibraryEntry } from '../data/exerciseIdentity'
 import type { Exercise, WorkoutDay } from '../data/workoutPlan'
@@ -33,6 +34,8 @@ export interface ActiveWorkoutProgram {
   programName: string
   description: string
   durationWeeks: number | null
+  cycleWeeks: 1 | 2
+  trainingLocations?: WorkoutProgram['trainingLocations']
   normalWeeklyDays: number
   days: ActiveWorkoutDay[]
   standaloneWorkouts: StandaloneWorkout[]
@@ -66,7 +69,8 @@ export interface ResetWorkoutPlanDayResult {
   baseline: ActiveWorkoutProgramBaselineResolution
 }
 
-type ProgramDaySource = Pick<ActiveWorkoutProgram, 'days'> | readonly WorkoutDay[]
+type ProgramSchedule = Pick<WorkoutProgram, 'days' | 'cycleWeeks'> & { installedAt?: string | null }
+type ProgramDaySource = ProgramSchedule | readonly WorkoutDay[]
 
 const RECOVERY_ONLY_TERMS = [
   'aerobic',
@@ -117,6 +121,7 @@ export function getActiveWorkoutProgram(): ActiveWorkoutProgram {
       programName: 'Custom Workout Plan',
       description: 'A manually configured workout plan.',
       durationWeeks: null,
+      cycleWeeks: 1,
       normalWeeklyDays: days.length,
       days,
       standaloneWorkouts: [],
@@ -147,6 +152,7 @@ export function emptyActiveWorkoutProgram(): ActiveWorkoutProgram {
     programName: t('program.noneYet'),
     description: t('program.uploadToStart'),
     durationWeeks: null,
+    cycleWeeks: 1,
     normalWeeklyDays: 0,
     days: [],
     standaloneWorkouts: [],
@@ -318,7 +324,13 @@ export function getRestDays(program: ProgramDaySource): WorkoutDay[] {
   return getDays(program).filter(isRestDay)
 }
 
-export function getWeeklyWorkoutTarget(program: ProgramDaySource): number {
+export function getWeeklyWorkoutTarget(
+  program: ProgramDaySource,
+  date = new Date(),
+): number {
+  if ('cycleWeeks' in program && program.cycleWeeks === 2) {
+    return getTrainingDays(getScheduledWeekDays(program, date)).length
+  }
   return getTrainingDays(program).length
 }
 /** Resolve explicit benchmark IDs only, preserving metadata order. */
@@ -402,9 +414,9 @@ export function getProgramBenchmarkExercisesWithFallback(
   return selected
 }
 
-export function getDayLabel(day: WorkoutDay): string {
+export function getDayLabel(day: WorkoutDay, cycleWeeks?: CycleWeek): string {
   const dayNumber = positiveDayNumber(day?.day)
-  const prefix = dayNumber === null ? 'Day' : `Day ${dayNumber}`
+  const prefix = dayNumber === null ? 'Day' : getScheduleDayLabel(dayNumber, cycleWeeks)
   const name = cleanText(day?.name)
 
   if (!name || normalizeText(name) === normalizeText(prefix)) {
@@ -456,7 +468,9 @@ function fromRegistryProgram(
     programName: program.name,
     description: program.description,
     durationWeeks: program.durationWeeks ?? null,
-    normalWeeklyDays: program.normalWeeklyDays ?? program.days.length,
+    cycleWeeks: program.cycleWeeks ?? 1,
+    trainingLocations: program.trainingLocations ? [...program.trainingLocations] : undefined,
+    normalWeeklyDays: program.normalWeeklyDays ?? (program.cycleWeeks === 2 ? 7 : program.days.length),
     days,
     standaloneWorkouts: state.installed
       ? cloneStandaloneWorkouts(program.standaloneWorkouts)
@@ -476,7 +490,7 @@ function fromRegistryProgram(
 function getDays(program: ProgramDaySource): readonly WorkoutDay[] {
   return Array.isArray(program)
     ? program
-    : (program as Pick<ActiveWorkoutProgram, 'days'>).days
+    : (program as ProgramSchedule).days
 }
 
 function isRecoveryOnlyExercise(exercise: WorkoutDay['exercises'][number]): boolean {

@@ -57,6 +57,8 @@ export interface WorkoutProgram {
   description: string
   /** Omitted on older programs, which remain available at Home and Gym. */
   trainingLocations?: TrainingLocation[]
+  /** Two Monday–Sunday weeks numbered 1–14. Omission keeps the weekly schedule. */
+  cycleWeeks?: 1 | 2
   durationWeeks?: number
   normalWeeklyDays?: number
   goals?: string[]

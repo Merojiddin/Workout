@@ -412,3 +412,11 @@ drop trigger if exists guided_workout_catalogs_set_updated_at on public.guided_w
 create trigger guided_workout_catalogs_set_updated_at
   before update on public.guided_workout_catalogs
   for each row execute function public.set_updated_at();
+
+-- New Supabase projects may require explicit Data API grants. Each table
+-- already has owner-only RLS for these four operations.
+grant select, insert, update, delete on table
+  public.workout_sessions, public.workout_sets, public.body_check_ins,
+  public.nutrition_logs, public.custom_workout_plans, public.custom_exercise_libraries,
+  public.user_settings, public.user_workout_programs, public.guided_workout_catalogs
+to authenticated;

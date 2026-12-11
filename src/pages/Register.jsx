@@ -1,21 +1,22 @@
 import { Dumbbell, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { authErrorMessage } from '../utils/authErrors'
+import { offerToSavePassword } from '../utils/browserPassword'
 import { LanguageToggle } from '../components/LanguageToggle'
+import { PasswordField } from '../components/PasswordField'
 import { useT } from '../i18n'
 
 export function Register({ onSwitch }) {
   const { signUp } = useAuth()
   const t = useT()
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
   const [status, setStatus] = useState('idle') // idle | loading | error | done
   const [message, setMessage] = useState('')
 
   async function handleSubmit(event) {
     event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const password = fields.get('password')
     setMessage('')
 
     if (password.length < 6) {
@@ -23,17 +24,17 @@ export function Register({ onSwitch }) {
       setMessage(t('auth.register.tooShort'))
       return
     }
-    if (password !== confirm) {
+    if (password !== fields.get('confirmPassword')) {
       setStatus('error')
       setMessage(t('auth.register.mismatch'))
       return
     }
 
     setStatus('loading')
-    const { data, error } = await signUp(email.trim(), password, name.trim())
+    const { data, error } = await signUp(fields.get('email').trim(), password, fields.get('name').trim())
     if (error) {
       setStatus('error')
-      setMessage(error.message || t('auth.register.failed'))
+      setMessage(authErrorMessage(error, t('auth.register.failed')))
       return
     }
 
@@ -43,7 +44,7 @@ export function Register({ onSwitch }) {
       setMessage(t('auth.register.confirmEmail'))
       return
     }
-    // Otherwise the auth listener swaps to the app automatically.
+    void offerToSavePassword(data.user?.email, password)
     setStatus('idle')
   }
 
@@ -75,46 +76,40 @@ export function Register({ onSwitch }) {
           </div>
         ) : (
           <>
-            <form className="auth-form" onSubmit={handleSubmit}>
+            <form autoComplete="on" className="auth-form" method="post" name="sign-up" onSubmit={handleSubmit}>
               <label className="auth-field">
                 {t('auth.name')}
                 <input
                   autoComplete="name"
-                  onChange={(event) => setName(event.target.value)}
+                  id="register-name"
+                  name="name"
                   type="text"
-                  value={name}
                 />
               </label>
               <label className="auth-field">
                 {t('auth.email')}
                 <input
-                  autoComplete="email"
-                  onChange={(event) => setEmail(event.target.value)}
+                  autoCapitalize="none"
+                  autoComplete="username"
+                  id="register-email"
+                  name="email"
                   required
+                  spellCheck={false}
                   type="email"
-                  value={email}
                 />
               </label>
-              <label className="auth-field">
-                {t('auth.password')}
-                <input
-                  autoComplete="new-password"
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                  type="password"
-                  value={password}
-                />
-              </label>
-              <label className="auth-field">
-                {t('auth.confirmPassword')}
-                <input
-                  autoComplete="new-password"
-                  onChange={(event) => setConfirm(event.target.value)}
-                  required
-                  type="password"
-                  value={confirm}
-                />
-              </label>
+              <PasswordField
+                autoComplete="new-password"
+                id="register-password"
+                label={t('auth.password')}
+                name="password"
+              />
+              <PasswordField
+                autoComplete="new-password"
+                id="register-confirm-password"
+                label={t('auth.confirmPassword')}
+                name="confirmPassword"
+              />
 
               {status === 'error' ? (
                 <p className="auth-error" role="alert">

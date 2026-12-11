@@ -14,6 +14,8 @@
     "verify:plan-library": "node scripts/verify-workout-plan-library.mjs",
     "verify:fast-switch": "node scripts/verify-fast-plan-switch.mjs",
     "verify:v2.1": "node scripts/verify-workout-program-v2.1.mjs",
+    "verify:usability": "node scripts/verify-workout-usability.mjs",
+    "verify:rotation": "node scripts/verify-workout-rotation.mjs",
     "i18n:exercises": "node scripts/i18n-exercise-progress.mjs"
   },
   "dependencies": {

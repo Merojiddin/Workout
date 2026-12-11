@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { moreNavigationItems } from '../data/navigation'
+import { PageLink } from '../components/PageLink'
 import { useT } from '../i18n'
 import type { PageId } from '../types/navigation'
 
@@ -26,11 +27,11 @@ export function More({ onNavigate }: MoreProps) {
           const Icon = item.icon
 
           return (
-            <button
+            <PageLink
               className="more-list__item"
               key={item.id}
-              onClick={() => onNavigate(item.id)}
-              type="button"
+              onNavigate={onNavigate}
+              page={item.id}
             >
               <span className="more-list__icon" aria-hidden="true">
                 <Icon size={19} strokeWidth={2.3} />
@@ -45,7 +46,7 @@ export function More({ onNavigate }: MoreProps) {
                 aria-hidden="true"
                 className="more-list__chevron"
               />
-            </button>
+            </PageLink>
           )
         })}
       </nav>

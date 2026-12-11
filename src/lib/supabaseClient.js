@@ -23,9 +23,16 @@ export const isSupabaseConfigured = Boolean(
     supabaseUrl.startsWith('http'),
 )
 
+// Explicitly keep Supabase's existing default so previously signed-in browsers
+// and the local sign-out fallback refer to the very same project session.
+export const authStorageKey = isSupabaseConfigured
+  ? `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`
+  : null
+
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
+        storageKey: authStorageKey,
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,

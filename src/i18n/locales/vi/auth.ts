@@ -2,8 +2,11 @@
 export const authMessages = {
   'auth.loadingSession': 'Đang tải phiên đăng nhập của bạn...',
 
+  'auth.serviceUnavailable': 'Không thể kết nối với dịch vụ tài khoản. Hãy kiểm tra kết nối mạng rồi thử lại.',
   'auth.email': 'Email',
   'auth.password': 'Mật khẩu',
+  'auth.show': 'Hiện',
+  'auth.hide': 'Ẩn',
   'auth.name': 'Tên',
   'auth.confirmPassword': 'Xác nhận mật khẩu',
   'auth.newPassword': 'Mật khẩu mới',

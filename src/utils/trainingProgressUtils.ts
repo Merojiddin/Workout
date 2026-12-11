@@ -133,7 +133,7 @@ function primaryMuscleGroup(value: unknown): string {
   return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase()
 }
 
-function isWorkedSet(set: LoggedSet | null | undefined): boolean {
+export function isWorkedSet(set: LoggedSet | null | undefined): boolean {
   if (!set) {
     return false
   }

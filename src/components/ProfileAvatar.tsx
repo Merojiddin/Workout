@@ -1,3 +1,5 @@
+import { UserRound } from 'lucide-react'
+
 interface ProfileAvatarProps {
   avatarDataUrl: string
   initials: string
@@ -34,7 +36,7 @@ export function ProfileAvatar({
 
   return (
     <span aria-hidden="true" className={classes} style={style}>
-      {initials}
+      {initials && initials !== '?' ? initials : <UserRound size={Math.round(size * 0.6)} />}
     </span>
   )
 }

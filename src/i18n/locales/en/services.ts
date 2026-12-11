@@ -18,7 +18,11 @@ export const serviceMessages = {
   'valid.goalsArray': 'Goals must be an array of strings.',
   'valid.goalsStrings': 'Goals must contain only non-empty strings.',
   'valid.noLocationVariants':
-    'No exercise offers home/gym variants, so the Home/Gym choice will not appear when you start a workout.',
+    'This plan uses the same exercises at Home and Gym. Check that the listed equipment is available in both places.',
+  'valid.cycleWeeks': 'Use 1 or 2 for cycleWeeks.',
+  'valid.twoWeekDays': 'A two-week plan needs each day from 1 to 14 exactly once, including rest days.',
+  'valid.fourteenDays': 'This file contains 14 days. To alternate both weeks, set "cycleWeeks" to 2 at the top level. The weekly schedule uses days 1–7.',
+  'valid.twoWeekWeeklyDays': 'Use 7 for normalWeeklyDays in a two-week plan, or omit it.',
   'valid.emptyBenchmarks': 'Empty benchmark list.',
   'valid.benchmarksArray': 'Benchmark exercise IDs must be an array of strings.',
   'valid.benchmarksStrings':
@@ -236,6 +240,10 @@ export const serviceMessages = {
   'demo.checkIn.3': 'Upper body up, waist down. Abs starting to show in the morning.',
 
   // ----------------------------------------------------------------------- sync
+  'sync.planMirrorCleared': 'Your workout data has been cleared from this device.',
+  'sync.loadAccountPlans': 'Load account plans',
+  'sync.checkingPlan': 'Checking your account for saved workout plans…',
+  'sync.checkPlanFailed': 'Your saved workout plans could not be loaded. Check your connection and try again.',
   'sync.missingLocalId': 'Missing local id for delete.',
   'sync.missingPayload': 'Missing sync payload.',
   'sync.offlinePending': 'Offline. Pending changes will sync when online.',
@@ -244,6 +252,7 @@ export const serviceMessages = {
   'sync.signInUpload': 'Sign in with a cloud account to upload your data.',
   'sync.savedLocally': 'Saved locally. Cloud sync failed.',
   'sync.someFailed': 'Some changes could not sync.',
+  'sync.changesSynced': { one: '1 offline change synced.', other: '{count} offline changes synced.' },
   'sync.unknownError': 'unknown error',
   'sync.entity.bodyCheckIn': 'body check-in',
   'sync.entity.bodyCheckIns': 'body check-ins',

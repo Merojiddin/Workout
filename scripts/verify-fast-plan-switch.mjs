@@ -75,6 +75,7 @@ function mockFrom(table) {
     delete() { operation = 'delete'; return query },
     eq(key, next) { filters[key] = next; return query },
     order() { return query },
+    abortSignal() { return query },
     maybeSingle() { single = true; return query },
     single() { single = true; return query },
     async then(resolve, reject) {
@@ -348,6 +349,68 @@ try {
   await app.sync.syncPendingQueue(user)
   assertSelectedCloud(user, home)
 
+  // A clean device must confirm all program documents before offering setup,
+  // even when its unrelated history takes longer or a catalog request fails.
+  const fresh = { id: 'new-device-account' }
+  app.persistence.setStorageNamespace(fresh.id)
+  seed(fresh.id, 'user_workout_programs', { programs: [home, gym] })
+  seed(fresh.id, 'custom_workout_plans', { plan: editedHome })
+  seed(fresh.id, 'user_settings', {
+    settings: { workoutProgramManager: { installedProgram: {
+      id: home.id, version: home.version, installedAt: originalStart,
+    }, dismissedPrograms: [], backups: [] } },
+  })
+  intercept = async ({ table }) => {
+    if (table === 'user_workout_programs') throw new Error('Catalog temporarily unavailable')
+  }
+  let readyOnFailure
+  await app.sync.syncCloudToLocal(fresh, { onProgramsChecked: (ready) => { readyOnFailure = ready } })
+  assert.equal(readyOnFailure, false)
+  assert.equal(app.active.hasActiveWorkoutProgram(), false)
+  const gate = deferred()
+  const historyBlocked = deferred()
+  const releaseHistory = deferred()
+  intercept = async ({ table }) => {
+    if (table === 'workout_sessions') {
+      historyBlocked.resolve()
+      await releaseHistory.promise
+    }
+  }
+  const firstPull = app.sync.syncCloudToLocal(fresh, { onProgramsChecked: gate.resolve })
+  try {
+    assert.equal(await finishesWhileBlocked(gate.promise, 'Program readiness'), true)
+    await finishesWhileBlocked(historyBlocked.promise, 'Background history read')
+    assert.equal(app.active.getActiveWorkoutProgram().programId, home.id)
+    assert.deepEqual(app.settings.getCustomWorkoutPlan(), editedHome)
+    assert.deepEqual(app.programs.getUserWorkoutPrograms().map((program) => program.id), [home.id, gym.id])
+  } finally {
+    releaseHistory.resolve()
+    await firstPull
+  }
+  const empty = { id: 'empty-account' }
+  app.persistence.setStorageNamespace(empty.id)
+  assert.equal((await app.sync.syncProgramDocumentsToLocal(empty)).checked, true)
+  assert.equal(app.active.hasActiveWorkoutProgram(), false)
+
+  // An explicit local wipe must invalidate a download even while its mirror
+  // is still empty. Late responses may not reinstall the remote program.
+  const planReadStarted = deferred()
+  const releasePlan = deferred()
+  intercept = async ({ table }) => {
+    if (table === 'custom_workout_plans') {
+      planReadStarted.resolve()
+      await releasePlan.promise
+    }
+  }
+  seed(empty.id, 'custom_workout_plans', { plan: editedHome })
+  const canceled = app.sync.syncProgramDocumentsToLocal(empty)
+  await finishesWhileBlocked(planReadStarted.promise, 'Plan download before wipe')
+  app.sync.invalidateCloudDownloads(empty)
+  app.settings.clearAllData()
+  releasePlan.resolve()
+  assert.equal((await canceled).checked, false)
+  assert.equal(app.active.hasActiveWorkoutProgram(), false)
+
   console.log(JSON.stringify({
     maximumSwitchMilliseconds: Math.round(Math.max(...switchDurations)),
     offlineAndBlockedNetworkSelection: true,
@@ -357,6 +420,7 @@ try {
     inFlightLatestChoiceUploaded: true,
     partialFailureRetry: true,
     staleHydrationProtected: true,
+    firstRunProgramCheckAndRecovery: true,
     accountsIsolatedDuringUpload: true,
     editsDatesAndHistoryPreserved: true,
     staleQueuedSettingsProtected: true,

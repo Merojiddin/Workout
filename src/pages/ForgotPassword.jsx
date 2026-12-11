@@ -1,6 +1,7 @@
 import { Dumbbell, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { authErrorMessage } from '../utils/authErrors'
 import { LanguageToggle } from '../components/LanguageToggle'
 import { useT } from '../i18n'
 
@@ -19,7 +20,7 @@ export function ForgotPassword({ onSwitch }) {
     const { error } = await resetPassword(email.trim())
     if (error) {
       setStatus('error')
-      setMessage(error.message || t('auth.forgot.failed'))
+      setMessage(authErrorMessage(error, t('auth.forgot.failed')))
       return
     }
 

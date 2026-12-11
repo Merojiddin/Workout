@@ -55,7 +55,7 @@ export const systemMessages = {
 
   'reminder.workout.title': 'Nhắc nhở tập luyện',
   'reminder.workout.message':
-    'Buổi tập hôm nay là Ngày {day} - {name}. Bắt đầu khi bạn sẵn sàng.',
+    '{day} · {name}. Bắt đầu khi bạn sẵn sàng.',
   'reminder.creatine.title': 'Nhắc nhở creatine',
   'reminder.creatine.message':
     'Hôm nay chưa ghi nhận creatine monohydrate. Hãy uống 3-5 g nếu bạn chưa dùng.',

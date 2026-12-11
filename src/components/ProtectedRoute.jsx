@@ -17,7 +17,6 @@ import { UpdatePassword } from '../pages/UpdatePassword'
 export function ProtectedRoute({ children }) {
   const { isSupabaseConfigured, loading, recoveryMode, user } = useAuth()
   const t = useT()
-  const [authView, setAuthView] = useState('login') // login | register | forgot
 
   // Local mode: the whole app is available offline, no auth gate.
   if (!isSupabaseConfigured) {
@@ -38,13 +37,7 @@ export function ProtectedRoute({ children }) {
   }
 
   if (!user) {
-    if (authView === 'register') {
-      return <Register onSwitch={setAuthView} />
-    }
-    if (authView === 'forgot') {
-      return <ForgotPassword onSwitch={setAuthView} />
-    }
-    return <Login onSwitch={setAuthView} />
+    return <SignedOutScreens />
   }
 
   // A recovery session is signed in but exists only to set a new password.
@@ -53,4 +46,11 @@ export function ProtectedRoute({ children }) {
   }
 
   return children
+}
+
+function SignedOutScreens() {
+  const [authView, setAuthView] = useState('login')
+  if (authView === 'register') return <Register onSwitch={setAuthView} />
+  if (authView === 'forgot') return <ForgotPassword onSwitch={setAuthView} />
+  return <Login onSwitch={setAuthView} />
 }

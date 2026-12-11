@@ -28,7 +28,7 @@ export function LiveSetTable({
   return (
     <div
       className="set-table"
-      role="table"
+      role="group"
       aria-label={translate('live.sets.tableAria')}
     >
       {exercise.sets.map((set, index) => {

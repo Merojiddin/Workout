@@ -3,11 +3,13 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { nicknameFromEmail } from '../hooks/useProfileIdentity'
 import { LanguageToggle } from '../components/LanguageToggle'
+import { SignOutButton } from '../components/SignOutButton'
 import { useT, type MessageKey } from '../i18n'
+import { addToSyncQueue } from '../utils/offlineSyncQueue'
 import {
   getUserProfileSettings,
   markProfileOnboardingCompleted,
-  saveUserProfileSettings,
+  saveUserProfileSettingsSafely,
 } from '../utils/settingsUtils'
 
 interface ProfileSetupProps {
@@ -20,31 +22,31 @@ const fields = [
     id: 'heightCm',
     labelKey: 'setup.profile.height',
     unitKey: 'unit.cm',
-    step: '1',
+    minimum: 1,
   },
   {
     id: 'currentWeightKg',
     labelKey: 'setup.profile.currentWeight',
     unitKey: 'unit.kg',
-    step: '0.1',
+    minimum: 0.1,
   },
   {
     id: 'goalWeightMinKg',
     labelKey: 'setup.profile.goalWeightFrom',
     unitKey: 'unit.kg',
-    step: '0.1',
+    minimum: 0.1,
   },
   {
     id: 'goalWeightMaxKg',
     labelKey: 'setup.profile.goalWeightTo',
     unitKey: 'unit.kg',
-    step: '0.1',
+    minimum: 0.1,
   },
 ] as const satisfies ReadonlyArray<{
   id: string
   labelKey: MessageKey
   unitKey: MessageKey
-  step: string
+  minimum: number
 }>
 
 /**
@@ -63,40 +65,67 @@ export function ProfileSetup({ onDone }: ProfileSetupProps) {
   // Skipping is fine: the email's local part becomes the nickname until a name
   // is entered, so the placeholder shows the person what they will be called.
   const emailNickname = nicknameFromEmail(user?.email)
-  const [name, setName] = useState('')
-  const [values, setValues] = useState<Record<string, string>>({})
+  const [stored] = useState(() => getUserProfileSettings().profile)
+  const [name, setName] = useState<string>(stored.name)
+  const [changes, setChanges] = useState<Record<string, string>>({})
+  const [error, setError] = useState<MessageKey | null>(null)
 
   function finish(save: boolean) {
-    if (save) {
+    if (save && (name !== stored.name || Object.keys(changes).length > 0)) {
       const current = getUserProfileSettings()
-      saveUserProfileSettings({
-        ...current,
-        profile: {
-          ...current.profile,
-          name: name.trim(),
-          // Blanks stay blank: the normalizer turns '' into null rather than
-          // into a claimed measurement of 0.
-          ...Object.fromEntries(
-            fields.map((field) => [field.id, values[field.id] ?? '']),
-          ),
-        },
-      })
+      const profile = {
+        ...current.profile,
+        ...(name !== stored.name && { name: name.trim() }),
+        ...changes,
+      }
+      if (profile.goalWeightMinKg && profile.goalWeightMaxKg &&
+          Number(profile.goalWeightMinKg) > Number(profile.goalWeightMaxKg)) {
+        setError('setup.profile.goalRange')
+        return
+      }
+      const saved = saveUserProfileSettingsSafely({ ...current, profile })
+      if (!saved.success) {
+        setError('setup.profile.saveFailed')
+        return
+      }
+      if (user && !addToSyncQueue({
+        type: 'userSettings',
+        action: 'update',
+        payload: { id: 'userSettings', value: saved.settings },
+      })) {
+        saveUserProfileSettingsSafely(current)
+        setError('setup.profile.saveFailed')
+        return
+      }
     }
 
-    markProfileOnboardingCompleted()
+    if (!markProfileOnboardingCompleted()) {
+      setError('setup.profile.saveFailed')
+      return
+    }
+    window.scrollTo(0, 0)
     onDone()
   }
 
-  const hasAnything =
-    name.trim() !== '' || fields.some((field) => (values[field.id] ?? '') !== '')
+  const hasChanges = name !== stored.name || Object.keys(changes).length > 0
 
   return (
-    <div className="program-setup profile-setup">
+    <form
+      className="program-setup profile-setup"
+      onChange={() => setError(null)}
+      onSubmit={(event) => {
+        event.preventDefault()
+        finish(true)
+      }}
+    >
       <div className="program-setup__brand" aria-hidden="true">
         <UserRound size={26} strokeWidth={2.4} />
       </div>
       <LanguageToggle variant="segmented" className="program-setup__language" />
-      <p className="profile-setup__step">{t('setup.step2')}</p>
+      <div className="setup-account-row">
+        <p className="profile-setup__step">{t('setup.step2')}</p>
+        <SignOutButton />
+      </div>
       <h1>{t('setup.profile.title')}</h1>
       <p className="program-setup__subtitle">{t('setup.profile.subtitle')}</p>
 
@@ -121,27 +150,27 @@ export function ProfileSetup({ onDone }: ProfileSetupProps) {
             })}
             <input
               className="settings-input"
-              min={0}
+              min={field.minimum}
               onChange={(event) =>
-                setValues((current) => ({
+                setChanges((current) => ({
                   ...current,
                   [field.id]: event.target.value,
                 }))
               }
-              step={field.step}
+              step="any"
               type="number"
-              value={values[field.id] ?? ''}
+              value={changes[field.id] ?? stored[field.id] ?? ''}
             />
           </label>
         ))}
       </div>
 
+      {error && <p className="paste-program__result paste-program__result--error" role="alert">{t(error)}</p>}
       <button
         className="workout-primary-button program-setup__install"
-        onClick={() => finish(true)}
-        type="button"
+        type="submit"
       >
-        {hasAnything ? t('setup.profile.saveAndContinue') : t('action.continue')}
+        {hasChanges ? t('setup.profile.saveAndContinue') : t('action.continue')}
       </button>
       <button
         className="profile-setup__skip"
@@ -150,6 +179,6 @@ export function ProfileSetup({ onDone }: ProfileSetupProps) {
       >
         {t('setup.profile.skip')}
       </button>
-    </div>
+    </form>
   )
 }

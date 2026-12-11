@@ -6,7 +6,6 @@ import {
   Goal,
   Languages,
   LogIn,
-  LogOut,
   MonitorPlay,
   Pencil,
   RotateCcw,
@@ -26,6 +25,7 @@ import { LanguageToggle } from '../components/LanguageToggle'
 import { ProfileAvatar } from '../components/ProfileAvatar'
 import { WorkoutProgramManager } from '../components/WorkoutProgramManager'
 import { useAuth } from '../context/AuthContext'
+import { SignOutButton } from '../components/SignOutButton'
 import { buildProfileIdentity } from '../hooks/useProfileIdentity'
 import { useT, type MessageKey, type TranslateFn } from '../i18n'
 import type { WorkoutDay } from '../data/workoutPlan'
@@ -112,7 +112,7 @@ const equipmentLabelKeys: Record<string, MessageKey> = {
 }
 
 export function Settings({ onDataCleared, onNavigate }: SettingsProps) {
-  const { isSupabaseConfigured, signOut, user } = useAuth()
+  const { isSupabaseConfigured, user } = useAuth()
   const t = useT()
   const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
     getInitialSettingsTab(),
@@ -129,7 +129,6 @@ export function Settings({ onDataCleared, onNavigate }: SettingsProps) {
     () => getCustomWorkoutPlan() as WorkoutDay[],
   )
   const [notice, setNotice] = useState('')
-  const [signingOut, setSigningOut] = useState(false)
   // The profile reads as a summary card; the inputs only appear once you ask
   // to edit. profileDraft is the snapshot Cancel restores.
   const [editingProfile, setEditingProfile] = useState(false)
@@ -234,15 +233,6 @@ export function Settings({ onDataCleared, onNavigate }: SettingsProps) {
       updateProfile('avatarDataUrl', dataUrl)
     } catch {
       setNotice(t('settings.notice.photoFailed'))
-    }
-  }
-
-  async function handleSignOut() {
-    setSigningOut(true)
-    const result = await signOut()
-    setSigningOut(false)
-    if (result && result.error) {
-      setNotice(t('settings.notice.signOutFailed'))
     }
   }
 
@@ -876,15 +866,7 @@ export function Settings({ onDataCleared, onNavigate }: SettingsProps) {
       {isSupabaseConfigured ? (
         <div className="settings-account-actions">
           {user ? (
-            <button
-              className="settings-auth-button"
-              disabled={signingOut}
-              onClick={handleSignOut}
-              type="button"
-            >
-              <LogOut size={17} strokeWidth={2.4} aria-hidden="true" />
-              {signingOut ? t('settings.signingOut') : t('settings.logout')}
-            </button>
+            <SignOutButton />
           ) : (
             <button
               className="settings-auth-button"

@@ -25,7 +25,7 @@ export interface LiveTimer extends LiveTimerView {
   /** Run it or hold it - the ring's own tap. */
   toggle: () => void
   /** A set was just saved: rest if this exercise rests, otherwise start over. */
-  startRest: () => void
+  startRest: (seconds: number) => void
 }
 
 interface UseLiveTimerOptions {
@@ -35,8 +35,8 @@ interface UseLiveTimerOptions {
   timed: boolean
   /** The time the exercise asks for, in seconds, when it can be read off. */
   goalSeconds: number | null
-  /** Identity of the exercise on screen: the timer starts over when it changes. */
-  exerciseKey: string
+  /** Each set has its own stopwatch, including sets reached through the list. */
+  setKey: string
 }
 
 /**
@@ -55,7 +55,7 @@ interface UseLiveTimerOptions {
  * a screen that sleeps mid-rest still comes back with the right number.
  */
 export function useLiveTimer({
-  exerciseKey,
+  setKey,
   goalSeconds,
   restSeconds,
   timed,
@@ -92,7 +92,7 @@ export function useLiveTimer({
   // A different exercise brings its own rest and its own target time.
   useEffect(() => {
     place(opensOnRest ? 'rest' : 'work', opensOnRest ? restSeconds : 0, false)
-  }, [exerciseKey, opensOnRest, place, restSeconds])
+  }, [setKey, opensOnRest, place, restSeconds])
 
   useEffect(() => {
     if (!view.running) {
@@ -115,7 +115,7 @@ export function useLiveTimer({
         notifyRestComplete()
         // A timed exercise goes back to its own clock for the next round;
         // a reps exercise sits on a full rest again, ready to run once more.
-        place(timed ? 'work' : 'rest', timed ? 0 : restSeconds, false)
+        place(opensOnRest ? 'rest' : 'work', opensOnRest ? restSeconds : 0, false)
         return
       }
 
@@ -130,7 +130,7 @@ export function useLiveTimer({
     }, 500)
 
     return () => window.clearInterval(intervalId)
-  }, [place, restSeconds, timed, view.running])
+  }, [opensOnRest, place, restSeconds, view.running])
 
   const toggle = useCallback(() => {
     // The tap is the user gesture that lets the chime play later.
@@ -150,15 +150,15 @@ export function useLiveTimer({
     place(current.mode, current.seconds, true)
   }, [place, restSeconds])
 
-  const startRest = useCallback(() => {
+  const startRest = useCallback((seconds: number) => {
     unlockAudio()
-    if (restSeconds > 0) {
-      place('rest', restSeconds, true)
+    if (seconds > 0) {
+      place('rest', seconds, true)
       return
     }
 
-    place('work', 0, false)
-  }, [place, restSeconds])
+    place(opensOnRest ? 'rest' : 'work', opensOnRest ? restSeconds : 0, false)
+  }, [opensOnRest, place, restSeconds])
 
   return { ...view, startRest, toggle }
 }

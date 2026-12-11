@@ -1,6 +1,7 @@
 import { CalendarDays, Dumbbell, Settings as SettingsIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { ProfileAvatar } from '../components/ProfileAvatar'
+import { SignOutButton } from '../components/SignOutButton'
 import { useT, type TranslateFn } from '../i18n'
 import { useProfileIdentity } from '../hooks/useProfileIdentity'
 import { getActiveWorkoutProgram } from '../utils/activeWorkoutProgram'
@@ -59,6 +60,7 @@ export function Profile({ onNavigate }: ProfileProps) {
         />
         <h1>{name || t('profile.title')}</h1>
         <p>{t('profile.subtitle')}</p>
+        <SignOutButton />
       </header>
 
       <div className="profile-stats">
@@ -85,7 +87,7 @@ export function Profile({ onNavigate }: ProfileProps) {
             program.durationWeeks
               ? t('profile.planWeeks', { count: program.durationWeeks })
               : '',
-            t('profile.planDays', { count: program.days.length }),
+            program.cycleWeeks === 2 ? t('plan.alternating') : t('profile.planDays', { count: program.days.length }),
           ]
             .filter(Boolean)
             .join(' · ')}

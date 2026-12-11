@@ -51,23 +51,25 @@ export function getThisWeekSessions(sessions: WorkoutSession[], date = new Date(
   const start = getStartOfWeek(date)
   const end = new Date(start)
   end.setDate(start.getDate() + 7)
-
+  const startDay = toDateKey(start)
+  const endDay = toDateKey(end)
   return sessions.filter((session) => {
-    const sessionDate = getSessionDate(session)
-    return sessionDate >= start && sessionDate < end
+    const day = getSessionDay(session)
+    return day >= startDay && day < endDay
   })
 }
 
 export function getWeeklyCompletion(
   sessions: WorkoutSession[],
   date = new Date(),
+  { includeStandalone = false } = {},
 ): WeeklyCompletionPoint[] {
   const start = getStartOfWeek(date)
   const completedDates = new Set(
     getThisWeekSessions(sessions, date)
       .filter(isWorkoutCompleted)
-      .filter((session) => session.sessionType !== 'standalone')
-      .map((session) => session.date),
+      .filter((session) => includeStandalone || session.sessionType !== 'standalone')
+      .map(getSessionDay),
   )
 
   // Weeks start on Monday here, so the index is offset from the week start
@@ -175,15 +177,24 @@ function getSessionExercises(session: WorkoutSession): FlexibleExercise[] {
 }
 
 function getExerciseSets(exercise: FlexibleExercise): FlexibleSet[] {
-  return Array.isArray(exercise.sets) ? exercise.sets : []
+  return Array.isArray(exercise?.sets) ? exercise.sets.filter(Boolean) : []
 }
 
-function getSessionDate(session: WorkoutSession) {
-  const timestamp = session.finishedAt || `${session.date}T00:00:00`
+/** Use the local training day recorded at the start, including overnight sessions. */
+export function getSessionDay(session: WorkoutSession) {
+  if (typeof session.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(session.date)) {
+    return session.date
+  }
+  return toLocalIsoDate(getSessionDate(session))
+}
+
+export function getSessionDate(session: WorkoutSession) {
+  const trainingDay = /^\d{4}-\d{2}-\d{2}$/.test(session.date) ? `${session.date}T00:00:00` : session.date
+  const timestamp = session.finishedAt || session.startedAt || trainingDay
   const date = new Date(timestamp)
 
   if (Number.isNaN(date.getTime())) {
-    return new Date(`${session.date}T00:00:00`)
+    return new Date(trainingDay)
   }
 
   return date

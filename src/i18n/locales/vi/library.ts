@@ -12,11 +12,12 @@ export const libraryMessages = {
 
   'library.filtersAria': 'Tìm và lọc bài tập',
   'library.searchAria': 'Tìm bài tập',
-  'library.searchPlaceholder': 'Tìm bài tập hoặc nhóm cơ...',
+  'library.searchPlaceholder': 'Tìm bài tập, nhóm cơ hoặc dụng cụ',
   'library.filter.category': 'Nhóm bài',
   'library.filter.allCategories': 'Tất cả nhóm bài',
   'library.filter.equipment': 'Dụng cụ',
   'library.filter.allEquipment': 'Tất cả dụng cụ',
+  'library.filter.noEquipment': 'Không dụng cụ',
   'library.filter.difficulty': 'Độ khó',
   'library.filter.allLevels': 'Tất cả trình độ',
   'library.filter.media': 'Hình ảnh / video',
@@ -28,6 +29,7 @@ export const libraryMessages = {
   'library.card.primaryMuscles': 'Nhóm cơ chính',
   'library.card.equipment': 'Dụng cụ',
   'library.card.viewDetails': 'Xem chi tiết',
+  'library.card.viewNamedDetails': 'Xem chi tiết bài {name}',
 
   'library.modal.formGuide': '{category} · Hướng dẫn kỹ thuật',
   'library.modal.close': 'Đóng chi tiết bài tập',
@@ -49,7 +51,7 @@ export const libraryMessages = {
   'library.modal.postureNotes': 'Lưu ý về tư thế và cong lưng',
   'library.modal.demoLinks': 'Liên kết video mẫu',
   'library.modal.relatedDays': 'Các ngày tập liên quan',
-  'library.modal.accessoryWork': 'Bài phụ trợ / không bắt buộc.',
+  'library.modal.noRelatedDays': 'Bài tập này nằm ngoài lịch tập tuần của bạn.',
   'library.modal.secondaryMuscles': 'Nhóm cơ phụ',
   'library.modal.difficulty': 'Độ khó',
   'library.modal.postureFocus': 'Tập trung tư thế',
@@ -93,6 +95,7 @@ export const libraryMessages = {
   'media.formGuideTitleFallback': 'Hướng dẫn kỹ thuật bài tập',
 
   'media.animation': 'Ảnh động',
+  'media.relatedMovement': 'Minh hoạ động tác liên quan · {name} (Planfit)',
   'media.video': 'Video',
   'media.switchAria': 'Chọn ảnh động hoặc video',
   'media.animationAlt': 'Ảnh động bài tập {name}',
@@ -125,6 +128,7 @@ export const libraryMessages = {
   'mediaEditor.imageSaved': 'Đã lưu ảnh.',
   'mediaEditor.imageRemoved': 'Đã gỡ ảnh — khôi phục mặc định.',
   'mediaEditor.videoRemoved': 'Đã gỡ video — khôi phục mặc định.',
+  'mediaEditor.videoSaved': 'Đã lưu liên kết video.',
   'mediaEditor.yourPhotoAlt': '{name} — ảnh của bạn',
   'mediaEditor.yourVideoTitle': '{name} — video của bạn',
 

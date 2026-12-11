@@ -24,7 +24,7 @@ export const workoutMessages = {
   'workout.choosePlan': 'Chọn kế hoạch',
   'workout.addPlan': 'Thêm kế hoạch',
   'workout.closeAddPlan': 'Đóng',
-  'workout.planLibraryHint': 'Chọn kế hoạch đã lưu hoặc thêm kế hoạch mới. Mỗi địa điểm ghi nhớ lựa chọn của bạn.',
+  'workout.planLibraryHint': 'Giáo án được lưu riêng cho từng địa điểm.',
   'workout.noPlanForLocation': 'Chọn kế hoạch {location} ở trên hoặc thêm một kế hoạch để bắt đầu.',
   'workout.finishBeforeSwitch': 'Hoàn thành hoặc bỏ buổi tập đang tạm dừng trước khi đổi kế hoạch.',
   'workout.planSwitchFailed': 'Không thể đổi kế hoạch. Kế hoạch hiện tại vẫn được lưu. Vui lòng thử lại.',
@@ -42,6 +42,7 @@ export const workoutMessages = {
   'workout.stepSeconds': { one: '{count} giây', other: '{count} giây' },
 
   'workout.emptyDay': 'Ngày này chưa có bài tập nào.',
+  'workout.scheduledRest': 'Giáo án dành ngày này để bạn nghỉ ngơi và hồi phục.',
   'workout.viewWeeklyPlan': 'Xem lịch tập tuần',
   'workout.emptySession': 'Buổi tập này không có bài nào để thực hiện.',
 
@@ -81,8 +82,8 @@ export const workoutMessages = {
   'live.end': 'Kết thúc buổi tập',
   'live.finish': 'Kết thúc',
   'live.finishWorkout': 'Kết thúc buổi tập',
-  'live.nextExercise': 'Bài tiếp theo',
-  'live.nextSet': 'Hiệp tiếp theo',
+  'live.completeSet': 'Hoàn thành hiệp',
+  'live.saveSet': 'Lưu hiệp',
   'live.backOneSet': 'Lùi lại một hiệp',
   'live.skipAria': 'Bỏ qua, sang bài tiếp theo',
   'live.skip': 'Bỏ qua',

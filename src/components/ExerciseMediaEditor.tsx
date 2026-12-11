@@ -124,7 +124,7 @@ export function ExerciseMediaEditor({ exercise, onSave }: ExerciseMediaEditorPro
       videoTitle: t('mediaEditor.yourVideoTitle', { name: exercise.name }),
     })
     setVideoInput('')
-    setNotice('Video link saved.')
+    setNotice(t('mediaEditor.videoSaved'))
   }
 
   function removeVideo() {
@@ -236,6 +236,7 @@ export function ExerciseMediaEditor({ exercise, onSave }: ExerciseMediaEditorPro
             ) : (
               <div className="exercise-media-editor__video-form">
                 <input
+                  aria-label={t('mediaEditor.yourVideo')}
                   className="settings-input"
                   onChange={(event) => setVideoInput(event.target.value)}
                   onKeyDown={(event) => {

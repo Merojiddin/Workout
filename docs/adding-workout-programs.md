@@ -29,15 +29,9 @@ The paste box also accepts JSON wrapped in markdown fences or surrounded by
 chat prose, and fills in a missing `version`, `updatedAt`, `description`, or
 `id` automatically — it reports whatever it filled in.
 
-Use **Copy AI prompt** on that panel to get a ready-made prompt for an AI chat:
-paste the prompt plus your plan in any wording, and paste the JSON it returns
-straight back into the app. The prompt is built by
-`buildProgramAuthoringPrompt()` in `src/utils/userWorkoutPrograms.ts` and is
-generated from the live Exercise Library, so it always lists every current
-exercise ID. It also asks for the `coaching` block the Nutrition screen reads,
-and tells the chat to avoid the fields this app version hides or rejects
-(`optional`, `alternatives`). Keep it in step with
-`src/utils/workoutProgramValidation.ts` whenever the accepted shape changes.
+Choose **Alternate Week A and Week B** or **Repeat one week**, then **Copy AI prompt**. The choice applies to the prompt. Uploaded files use their own schedule. The prompt includes the selected location, profile and Exercise Library IDs. Paste it into an AI chat with an existing plan or your preferences, then import the returned JSON. Home and Gym variants are equipment substitutions within a workout. Each week's planned movements belong in that week's day objects.
+
+For a two-week rotation use `"cycleWeeks": 2` and one flat `days` array numbered 1–14. Days 1 and 8 are Mondays. Include each rest day with a name, time, focus and an empty exercises array. Week A begins in the local calendar week of first selection. Weeks alternate each Monday, including after the last progression phase. Returning to a saved plan uses its original start date. The Gym import panel includes a downloadable [three-session example](../public/programs/two-week-gym.json).
 
 The prompt exists in both languages (`src/i18n/locales/{en,vi}/prompt.ts`) and
 asks for a bilingual program either way: every string a person reads comes back
@@ -167,7 +161,7 @@ JSON values must remain JSON-compatible. Do not put functions, React components,
 Standalone workouts:
 
 - do not have or require a numeric `day` field;
-- do not become part of the Monday-Sunday schedule or change its seven day objects;
+- stay outside the recurring schedule;
 - reuse stable IDs from the shared Exercise Library just like scheduled-day exercises; and
 - are selected explicitly instead of being chosen automatically from the weekday.
 
@@ -188,10 +182,11 @@ Examples include Full Body Reset, Travel Workout, Short Recovery Workout, and Eq
 | `benchmarkExerciseIds` | No | Array of stable shared Exercise Library IDs used as benchmarks. An empty or omitted list may produce a warning. |
 | `rules` | No | Program-wide effort, progression, posture, and return-after-break guidance. Shown on the Weekly Plan screen. |
 | `durationWeeks` | No | Positive integer. When supplied alongside `progressionPhases`, the phases must cover every week from `1` to this value. |
-| `normalWeeklyDays` | No | Positive integer. Must equal the length of `days` when supplied. |
+| `cycleWeeks` | No | 1 for a weekly plan (default), or 2 for alternating weeks. |
+| `normalWeeklyDays` | No | Use 7 for an alternating plan. For legacy weekly schedules this equals the length of `days`. |
 | `progressionPhases` | No | Non-empty array of phases. Each needs `weeks` (positive integers, no overlap), `name`, `volumeGuidance`, `rirGuidance`, and `priorities`; `targetRir` (a number or range from `0` to `10`), `setVolumeMultiplier` (above `0`, at most `1`), `restrictions`, and `assessmentItems` are optional. |
 | `coaching` | No | Nutrition and recovery defaults read by the Nutrition screen. |
-| `days` | Yes | Non-empty array of workout days; weekly programs should contain exactly seven. Day `1` is Monday and day `7` is Sunday. |
+| `days` | Yes | One array of calendar days including rest. A full weekly plan uses days 1–7. A two-week rotation requires days 1–14 exactly once. |
 | `standaloneWorkouts` | No | Array of explicitly selected workouts outside the Monday-Sunday day sequence. Every exercise ID inside one must exist in the Exercise Library — unknown IDs are rejected here rather than warned about. |
 
 Supported `rules` fields are:

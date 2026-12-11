@@ -11,6 +11,16 @@
   display: none;
 }
 
+.app-main:focus {
+  outline: none;
+}
+
+.nav-button,
+.bottom-nav__button,
+.more-list__item {
+  text-decoration: none;
+}
+
 /* Three destinations, always reachable. Today's Workout is the home page now,
    so the nav can no longer hide itself there the way it did as a sub-page.
    It docks flush to the bottom edge, full width, the way a native tab bar
@@ -68,7 +78,7 @@
   white-space: nowrap;
 }
 
-.bottom-nav__button[aria-current='page'],
+.bottom-nav__button[aria-current],
 .bottom-nav__button:focus-visible,
 .bottom-nav__button:hover {
   background: var(--green-soft);
@@ -729,11 +739,13 @@
 
   .sidebar {
     align-content: start;
+    align-self: start;
     background: rgba(10, 14, 19, 0.82);
     border-right: 1px solid var(--line);
     display: grid;
     gap: 30px;
-    min-height: 100svh;
+    height: 100dvh;
+    overflow-y: auto;
     padding: 26px 18px;
     position: sticky;
     top: 0;
@@ -781,7 +793,7 @@
     width: 100%;
   }
 
-  .nav-button[aria-current='page'],
+  .nav-button[aria-current],
   .nav-button:hover,
   .nav-button:focus-visible {
     background: var(--green-soft);
@@ -2572,6 +2584,33 @@
   transform: none;
 }
 
+.account-sign-out {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.account-sign-out .settings-auth-button {
+  min-height: 44px;
+}
+
+.setup-account-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  justify-content: space-between;
+}
+
+.profile-page__head .account-sign-out {
+  margin-top: 12px;
+}
+
+.auth-card > .page-loading-state {
+  min-height: 0;
+  padding: 14px 0;
+}
+
 /* Sidebar account row: sits under the nav buttons, same shape, plus the
    photo and a name that has to truncate rather than wrap. */
 .nav-button--profile span {
@@ -3933,6 +3972,58 @@
 .auth-field input:focus {
   border-color: var(--green);
   outline: 2px solid rgba(27, 210, 220, 0.16);
+}
+
+.auth-password-control {
+  background: #0b0f11;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.auth-password-control:focus-within {
+  border-color: var(--green);
+  outline: 2px solid rgba(27, 210, 220, 0.16);
+}
+
+.auth-password-control input,
+.auth-password-control input:focus {
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  outline: none;
+  padding-inline-end: 4px;
+}
+
+.auth-password-control input::-ms-reveal {
+  display: none;
+}
+
+.auth-password-toggle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-md);
+  color: var(--green);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 6px;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 76px;
+  padding: 0 12px;
+}
+
+.auth-password-toggle:hover,
+.auth-password-toggle:focus-visible {
+  background: var(--green-soft);
+}
+
+.auth-password-toggle:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -3px;
 }
 
 .auth-error {
@@ -6071,6 +6162,14 @@
   justify-self: start;
 }
 
+.paste-program__sample {
+  color: var(--green);
+  display: inline-block;
+  font-size: 14px;
+  padding-block: 8px;
+  text-underline-offset: 3px;
+}
+
 .paste-program__label {
   color: var(--soft);
   font-size: 12px;
@@ -6406,13 +6505,11 @@ body {
 }
 
 .workout-page--intro {
-  gap: 16px;
+  gap: 12px;
 }
 
 /* --- Pre-workout ---------------------------------------------------------- */
 
-/* The home screen reads top to bottom the way the mockup does: who you are,
-   which plan is running, then today's session as one card you press once. */
 .home-greeting {
   align-items: flex-start;
   display: flex;
@@ -6427,66 +6524,6 @@ body {
   letter-spacing: -0.7px;
   line-height: 1.1;
   margin: 0;
-}
-
-.home-greeting p {
-  color: var(--muted);
-  font-size: 13px;
-  margin: 5px 0 0;
-}
-
-.plan-card {
-  background: var(--card);
-  border: 1px solid var(--card-line);
-  border-radius: var(--r-lg);
-  box-shadow:
-    var(--shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.015);
-  display: grid;
-  padding: 16px;
-}
-
-.plan-card__top {
-  align-items: center;
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-}
-
-.plan-card__top h2 {
-  color: var(--text);
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.2;
-  margin: 5px 0 0;
-}
-
-.plan-card__glyph {
-  color: var(--green);
-  flex-shrink: 0;
-}
-
-.plan-card__rail {
-  background: #262d30;
-  border-radius: var(--r-pill);
-  height: 6px;
-  margin: 14px 0 9px;
-  overflow: hidden;
-}
-
-.plan-card__rail span {
-  background: linear-gradient(90deg, var(--green), #86d46f);
-  border-radius: var(--r-pill);
-  display: block;
-  height: 100%;
-}
-
-.plan-card__foot {
-  color: var(--muted);
-  display: flex;
-  font-size: 12px;
-  font-weight: 700;
-  justify-content: space-between;
 }
 
 /* Section headings sit outside the cards, small and quiet, so the cards
@@ -6523,7 +6560,14 @@ body {
   padding: 16px;
 }
 
-.today-card__head h3 {
+.today-card__context {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.today-card__head h2 {
   color: var(--text);
   font-size: 20px;
   font-weight: 800;
@@ -6766,7 +6810,7 @@ body {
   opacity: 0.55;
 }
 
-@media (max-width: 380px) {
+@media (max-width: 340px) {
   .workout-plan-picker__row {
     align-items: stretch;
     grid-template-columns: minmax(0, 1fr);
@@ -6860,6 +6904,20 @@ body {
 .live-exercise__guide:focus-visible {
   color: var(--green);
   outline: none;
+}
+
+.today-card .today-picker__toggle {
+  color: var(--soft);
+  min-height: 44px;
+}
+
+.today-card .today-picker__toggle:focus-visible {
+  border-radius: var(--r-sm);
+  outline: 2px solid var(--green);
+}
+
+.today-picker__toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 
 .today-picker {
@@ -8896,6 +8954,22 @@ body {
   letter-spacing: 0.04em;
   min-height: 26px;
   padding: 0 8px;
+}
+
+@media (pointer: coarse) {
+  .app-main__topbar :is(.notification-bell, .app-reload-button) {
+    height: 44px;
+    width: 44px;
+  }
+
+  .app-back-button,
+  .language-toggle--compact .language-toggle__option {
+    min-height: 44px;
+  }
+
+  .language-toggle--compact .language-toggle__option {
+    min-width: 44px;
+  }
 }
 
 .language-toggle--segmented {

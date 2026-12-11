@@ -1,6 +1,10 @@
 import { Dumbbell, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { authErrorMessage } from '../utils/authErrors'
+import { offerToSavePassword } from '../utils/browserPassword'
+import { PasswordField } from '../components/PasswordField'
+import { SignOutButton } from '../components/SignOutButton'
 import { LanguageToggle } from '../components/LanguageToggle'
 import { useT } from '../i18n'
 
@@ -12,22 +16,22 @@ const MIN_PASSWORD_LENGTH = 8
  * has to set the new password.
  */
 export function UpdatePassword() {
-  const { updatePassword } = useAuth()
+  const { updatePassword, user } = useAuth()
   const t = useT()
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
   const [status, setStatus] = useState('idle') // idle | loading | error | done
   const [message, setMessage] = useState('')
 
   async function handleSubmit(event) {
     event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const password = fields.get('password')
 
     if (password.length < MIN_PASSWORD_LENGTH) {
       setStatus('error')
       setMessage(t('auth.update.tooShort', { count: MIN_PASSWORD_LENGTH }))
       return
     }
-    if (password !== confirmPassword) {
+    if (password !== fields.get('confirmPassword')) {
       setStatus('error')
       setMessage(t('auth.update.mismatch'))
       return
@@ -36,13 +40,14 @@ export function UpdatePassword() {
     setStatus('loading')
     setMessage('')
 
-    const { error } = await updatePassword(password)
+    const { data, error } = await updatePassword(password)
     if (error) {
       setStatus('error')
-      setMessage(error.message || t('auth.update.failed'))
+      setMessage(authErrorMessage(error, t('auth.update.failed')))
       return
     }
 
+    void offerToSavePassword(data?.user?.email, password)
     setStatus('done')
     setMessage(t('auth.update.done'))
   }
@@ -65,30 +70,22 @@ export function UpdatePassword() {
             <p>{message}</p>
           </div>
         ) : (
-          <form className="auth-form" onSubmit={handleSubmit}>
-            <label className="auth-field">
-              {t('auth.newPassword')}
-              <input
-                autoComplete="new-password"
-                minLength={MIN_PASSWORD_LENGTH}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                type="password"
-                value={password}
-              />
-            </label>
-
-            <label className="auth-field">
-              {t('auth.confirmNewPassword')}
-              <input
-                autoComplete="new-password"
-                minLength={MIN_PASSWORD_LENGTH}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                required
-                type="password"
-                value={confirmPassword}
-              />
-            </label>
+          <form autoComplete="on" className="auth-form" method="post" name="reset-password" onSubmit={handleSubmit}>
+            <input autoComplete="username" hidden name="email" readOnly type="email" value={user?.email ?? ''} />
+            <PasswordField
+              autoComplete="new-password"
+              id="reset-password"
+              label={t('auth.newPassword')}
+              minLength={MIN_PASSWORD_LENGTH}
+              name="password"
+            />
+            <PasswordField
+              autoComplete="new-password"
+              id="reset-confirm-password"
+              label={t('auth.confirmNewPassword')}
+              minLength={MIN_PASSWORD_LENGTH}
+              name="confirmPassword"
+            />
 
             {status === 'error' ? (
               <p className="auth-error" role="alert">
@@ -108,6 +105,7 @@ export function UpdatePassword() {
             </button>
           </form>
         )}
+        <SignOutButton />
       </div>
     </div>
   )

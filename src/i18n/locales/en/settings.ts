@@ -105,7 +105,7 @@ export const settingsMessages = {
     'This will delete all workout, body, nutrition, and settings data from this browser.',
 
   'settings.signingOut': 'Signing out...',
-  'settings.logout': 'Logout',
+  'settings.logout': 'Log out',
   'settings.login': 'Login',
   'settings.privacyLink': 'Privacy Notice',
   'settings.disclaimerLink': 'Disclaimer',
